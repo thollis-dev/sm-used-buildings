@@ -71,7 +71,7 @@ main{max-width:860px;margin:auto;padding:16px max(4vw,14px) 120px}
   <p>It walks you through one building, step by step. Photos, sizes, doors, windows, checklist and damage, then on to the next one.</p>
   <button class="go" id="start">+ Add a building</button>
   <button class="resume" id="resume" hidden></button>
-  <button type="button" id="discard" hidden style="display:block;margin:8px auto 0;background:none;border:0;color:var(--mute);font-size:14px;text-decoration:underline;cursor:pointer;min-height:40px">Throw away this unfinished building</button>
+  <style>#discard{display:block}#discard[hidden]{display:none}</style><button type="button" id="discard" hidden style="margin:8px auto 0;background:none;border:0;color:var(--mute);font-size:14px;text-decoration:underline;cursor:pointer;min-height:40px">Throw away this unfinished building</button>
  </div>
  <div id="qbar"></div><div class="stats" id="stats"></div>
  <div class="menu"><button data-v="list">Inventory<small>Find and edit any building</small></button><button data-v="review" class="mgr">Havin review<small>Fix, sell or scrap · price</small></button><button data-v="tags" class="mgr">Price tags<small>QR tags to print</small></button></div>

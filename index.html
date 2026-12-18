@@ -59,10 +59,10 @@ main{max-width:860px;margin:auto;padding:16px max(4vw,14px) 120px}
 <style>.gate input{text-align:center;letter-spacing:.08em}</style>
 <section id="v-gate" hidden>
  <div class="card hero gate">
-  <h1>Sign in</h1><p>Enter the crew code and your name. You only do this once on this phone.</p>
+  <h1>Sign in</h1><p>Type your name once. This phone will remember you.</p>
   <label for="g-name" style="text-align:left">Your name</label><input id="g-name" type="text" autocomplete="name" placeholder="First and last">
-  <div id="g-codewrap"><label for="g-code" style="text-align:left">Code</label><input id="g-code" type="text" autocapitalize="characters" autocomplete="off"></div>
-  <button class="go" id="g-go" style="margin-top:18px">Start</button>
+  <div id="g-codewrap" hidden><label for="g-code" style="text-align:left">Code</label><input id="g-code" type="text" autocapitalize="characters" autocomplete="off"></div>
+  <button class="go" id="g-go" style="margin-top:18px">Start</button><p style="margin-top:14px"><a href="#" id="g-mgr" style="color:var(--y)">Manager? Enter your code</a></p>
  </div>
 </section>
 <section id="v-home">
@@ -3103,7 +3103,8 @@ const OV={"front": "overlays/04-back.webp", "left": "overlays/02-left-front-corn
   e.preventDefault();const n=(SHOTS.find(x=>x[0]===k)||[0,'Spot photo'])[1];open(input,k,n)},true)})();
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 try{((cb)=>cb({parameter:Object.fromEntries(new URLSearchParams(location.search))}))(loc=>{const k=String((loc&&loc.parameter&&loc.parameter.k)||'').trim().toUpperCase();
- if(k&&!CODE){$('#g-code').value=k;$('#g-codewrap').hidden=true;const h=document.querySelector('#v-gate p');if(h)h.textContent='Type your name once. This phone will remember you.'}})}catch(e){}
+ if(!CODE)$('#g-code').value=k||'SHEDMAX'})}catch(e){$('#g-code').value='SHEDMAX'}
+$('#g-mgr').onclick=e=>{e.preventDefault();$('#g-code').value='';$('#g-codewrap').hidden=false;$('#g-mgr').parentNode.hidden=true;$('#g-code').focus()};
 (()=>{let w=null;try{w=JSON.parse(localStorage.getItem('smub-who')||'null')}catch(e){}
  if(w&&w.code){$('#g-name').value=w.name;signIn(w.code,w.name,true)}else view('gate')})();
 }catch(e){window.__dbg('main error: '+e.message+'\n'+e.stack)}</script>

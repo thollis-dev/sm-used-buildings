@@ -2646,7 +2646,8 @@ const $=s=>document.querySelector(s),esc=v=>String(v??'').replace(/[&<>"']/g,c=>
 const LOCS=['Gray shop (main office)','Lot 201','London lot','Lenoir City lot','Customer site / repo pickup'];
 const CONDS=['RFS','Good','Fair','Rough'];
 const STATUSES=['Needs review','Approved – fix','In repair','Sell as-is','Scrap / parts','Ready to list','Listed','Sold'];
-const SHOTS=[['front','1. Front','doors closed'],['left','2. Left side','from the front corner'],['right','3. Right side','from the front corner'],['back','4. Back','straight on'],['open','5. Doors open','front doors open'],['inside','6. Inside floor','through the open doors'],['tag','7. Number','inside, above the door'],['sheet','8. Build/sales sheet','optional']];
+const SHOTS=[['front','Front','doors closed'],['left','Left side','from the front corner'],['right','Right side','from the front corner'],['back','Back','straight on'],['open','Doors open','front doors open'],['inside','Inside floor','through the open doors'],['inback','Inside toward the door','stand at the back wall, face the door'],['loft','Loft','stand under it, show the whole loft'],['porch','Porch','from the porch corner, whole porch and rail'],['tag','Number','inside, above the door'],['sheet','Build/sales sheet','optional']];
+const shotOn=(k,b)=>k==='loft'?(b.lofts||[]).length>0:k==='porch'?/Porch|Deluxe/.test(b.style||''):true;
 const OPT_SHOTS=['sheet'];
 
 const CHECKS=[['knobs','Doorknobs working','No'],['keys','Keys in building and screwed to the wall','No','Yes'],['latches','Slide latches working','No'],['paintok','Paint in good condition','No'],['needpaint','Needs painted','Yes'],['trim','Metal trim bent or missing','Yes'],['roof','Roof bent or missing','Yes'],['graffiti','Customer graffiti','Yes'],['trash','Trash, blocks, materials, etc. need removed','Yes'],['misc','Leftover screws, shelving or attachments','Yes'],['pricesheet','Price sheet / QR tag in building','','Yes']];
@@ -2657,6 +2658,9 @@ const KINDS=['New','Used','Unknown'];
 const SPOTS=['Metal trim','Siding','Hole in wall','Floor','Door','Window','Roof','Paint','Loft','Ramp / skids','Other'];
 const STEPS=['Building info','Main photos','Doors and windows','Checklist','Damage','Anything else','Save'];
 const GH={
+inback:'<path d="M20 20h120v80H20z"/><path class="hl" d="M58 34h44v66H58z"/><path d="M20 20l38 14M140 20l-38 14M20 100l38 0M140 100h-38"/>',
+loft:'<path d="M20 100V40l60-24 60 24v60"/><path class="hl" d="M20 56h120v14H20z"/><path d="M40 70v30M120 70v30"/>',
+porch:'<path d="M30 46 80 20l50 26"/><path d="M34 44v52h92V44"/><path class="hl" d="M34 74h92v22H34z"/><path d="M46 74v22M66 74v22M86 74v22M106 74v22M34 80h92"/>',
 front:'<path d="M38 54 80 24 122 54"/><path d="M44 50v56h72V50"/><path class="hl" d="M60 66h40v40H60z"/><path d="M80 66v40M60 66l20 40M80 66l20 40M100 66 80 106M80 66 60 106"/><path d="M74 34h12v8H74z"/>',
 sheet:'<path class="hl" d="M52 10h44l14 14v86H52z"/><path d="M96 10v14h14"/><path d="M62 40h38M62 52h38M62 64h38M62 76h26M62 92h18"/>',
 left:'<path class="hl" d="M14 58l92 8v42l-92-6z"/><path d="M14 58 30 34l92 6-16 26"/><path d="M106 66l16-26 24 22v40l-40 6"/><path d="M28 70h14v12H28zM62 72h14v12H62z"/>',
@@ -2684,7 +2688,7 @@ const issues=b=>CHECKS.filter(([k,,bad])=>bad&&b.check?.[k]===bad).map(c=>c[1]);
 const opSum=a=>(a||[]).map(o=>`${o.size||'?'}${o.cond&&o.cond!=='Good'?' ('+o.cond.toLowerCase()+')':''}`).join(', ');
 const cover=b=>b.shots?.front||b.photos?.[0];
 const allPics=b=>[...SHOTS.map(([k])=>b.shots?.[k]).filter(Boolean),b.shots?.spot,...Object.values(b.checkPh||{})].filter(Boolean).concat([...[...(b.doors||[]),...(b.wins||[])].map(o=>o.photo).filter(Boolean),...(b.photos||[]),...(b.damage||[]).flatMap(d=>d.photos||[]),...(b.others||[]).flatMap(o=>o.photos||[])]);
-const missing=b=>[...SHOTS.filter(([k])=>!OPT_SHOTS.includes(k)&&!b.shots?.[k]?.id&&!(k==='tag'&&b.numNotFound)).map(s=>s[1].replace(/^\d+\. /,'')),...((b.doors||[]).some(o=>o.photo?.id)?[]:['a door'])];
+const missing=b=>[...SHOTS.filter(([k])=>shotOn(k,b)&&!OPT_SHOTS.includes(k)&&!b.shots?.[k]?.id&&!(k==='tag'&&b.numNotFound)).map(s=>s[1].replace(/^\d+\. /,'')),...((b.doors||[]).some(o=>o.photo?.id)?[]:['a door'])];
 const noUpload=()=>{};
 const EXEC='https:'+SL+'script.google.com/macros/s/AKfycbzIOxy4IlcqgSHG7IM3ybvonEws4ie7gL5Ye3MnKPOFIC8SCjwO7gFnNYYdci5dKDPg8g/exec';
 const gsr=(req)=>new Promise((res,rej)=>{if(!window.google?.script?.run){rej(new Error('offline'));return}google.script.run.withSuccessHandler(r=>res(r)).withFailureHandler(e=>rej(e)).api(req)});
@@ -2728,7 +2732,7 @@ function drawAll(){seg($('#f-kind'),KINDS,()=>cur.kind,v=>cur.kind=v);seg($('#f-
  drawLofts();drawSpot();drawSlots();drawOps('doors',DOORS,'Door');drawOps('wins',WINS,'Window');drawChecks();drawOthers();drawDmg();drawThumbs($('#ph'),cur.photos)}
 function collect(){Object.assign(cur,{num:$('#f-num').value.trim(),spot:$('#f-spot').value.trim(),styleOther:$('#f-style-other').value.trim(),w:$('#f-w').value,l:$('#f-l').value,
  paint:$('#f-paint').value.trim(),trim:$('#f-trim').value.trim(),roof:$('#f-roof').value.trim(),notes:$('#f-notes').value.trim()})}
-function go(s){step=s;document.querySelectorAll('.step').forEach(el=>el.hidden=+el.dataset.s!==s);
+function go(s){step=s;if(s===2&&typeof drawSlots==='function')drawSlots();document.querySelectorAll('.step').forEach(el=>el.hidden=+el.dataset.s!==s);
  $('#rail').innerHTML=STEPS.map((n,i)=>`<button type="button" class="${i+1===s?'on':i+1<s?'done':''}" aria-label="Step ${i+1}: ${n}"></button>`).join('');
  [...$('#rail').children].forEach((b,i)=>b.onclick=()=>{collect();if(i+1<step||!check(step))go(i+1)});
  $('#stepno').textContent=`STEP ${s} OF 7 · ${STEPS[s-1].toUpperCase()}`;
@@ -2741,7 +2745,7 @@ function check(s){collect();
   if(!cur.numNotFound&&zeroNum(cur.num))return'0 is not a building number. If you can\'t find the number, check Number not found.';
   const id=slug(cur.num);if(cur._id&&slug(cur._id)!==id)return'To change a building number, delete this one and log it again.'}
  if(uploading())return'Wait for photos to finish uploading.';
- if(s===2){const m=SHOTS.filter(([k])=>!OPT_SHOTS.includes(k)&&!cur.shots[k]?.id&&!(k==='tag'&&cur.numNotFound)).map(x=>x[1].replace(/^\d+\. /,''));if(m.length)return'Still need photos: '+m.join(', ')+'.'}
+ if(s===2){const m=SHOTS.filter(([k])=>shotOn(k,cur)&&!OPT_SHOTS.includes(k)&&!cur.shots[k]?.id&&!(k==='tag'&&cur.numNotFound)).map(x=>x[1].replace(/^\d+\. /,''));if(m.length)return'Still need photos: '+m.join(', ')+'.'}
  if(s===3){if(!cur.doors.length)return'Add at least one door.';
   const bo=[...cur.doors.map((o,i)=>['Door '+(i+1),o]),...cur.wins.map((o,i)=>['Window '+(i+1),o])].filter(([,o])=>!o.photo?.id||!o.size||!o.cond||(o.conds||[]).includes('Damaged')&&!o.dmg).map(x=>x[0]);
   if(bo.length)return'Finish the photo, the type and the condition for: '+bo.join(', ')+'. Other and Damaged need a write-in.'}
@@ -2758,7 +2762,7 @@ $('#next').onclick=async()=>{collect();
    nb.disabled=false;nb.textContent='Next';
    if(loc||x&&x.found){const ex=loc||x.rec||null;showDup(ex,(ex&&ex.createdBy)||(x&&x.by)||'');return}}}
  const e=check(step);if(e){msg(e);return}
- if(step===2){const qs=SHOTS.filter(([k])=>!OPT_SHOTS.includes(k)&&cur.shots[k]?.url);$('#qa-grid').innerHTML=qs.map(([k,n],i)=>`<button type="button" class="qa-i" data-i="${i}"><img src="${esc(cur.shots[k].url)}" alt="${esc(n)}"><span>${esc(n.replace(/^\d+\. /,''))}</span></button>`).join('');
+ if(step===2){const qs=SHOTS.filter(([k])=>shotOn(k,cur)&&!OPT_SHOTS.includes(k)&&cur.shots[k]?.url);$('#qa-grid').innerHTML=qs.map(([k,n],i)=>`<button type="button" class="qa-i" data-i="${i}"><img src="${esc(cur.shots[k].url)}" alt="${esc(n)}"><span>${esc(n.replace(/^\d+\. /,''))}</span></button>`).join('');
   $('#qa-grid').querySelectorAll('.qa-i').forEach(b=>b.onclick=()=>openLb(qs.map(([k,n])=>({url:cur.shots[k].url,n:n.replace(/^\d+\. /,'')})),+b.dataset.i));$('#qa').hidden=false;return}
  if(step<7){go(step+1);return}
  for(let s=1;s<=6;s++){const e2=check(s);if(e2){go(s);msg(e2);return}}
@@ -2873,7 +2877,7 @@ function drawSpot(){const p=cur.shots.spot,el=$('#spotslot');
   try{const r=await upOne(f);if(cur.shots.spot===np)cur.shots.spot=r}catch(err){if(cur.shots.spot===np){if(old)cur.shots.spot=old;else delete cur.shots.spot}msg('A photo failed to upload. Check signal and try again.')}
   drawSpot();draft()}}
 function drawSlots(){const el=$('#slots');
- el.innerHTML=SHOTS.map(([k,n,h])=>{const p=cur.shots[k];if(k==='tag'&&cur.numNotFound&&!p)return`<div class="slot" style="border-style:solid;opacity:.6">${esc(n)}<small>not needed: number not found</small></div>`;return`<label class="slot ${p?'done':''} ${p?.up?'up':''} ${OPT_SHOTS.includes(k)&&!p?'optsl':''}">${p?`<img src="${esc(p.url)}" alt=""><span>${esc(n)} ✓ tap to retake</span>`:`${ghost(k)}<span class="lbl">${esc(n)}${h?`<small>${esc(h)}</small>`:''}</span>`}<input type="file" accept="image/${"*"}" capture="environment" data-k="${k}"></label>`}).join('');
+ el.innerHTML=SHOTS.filter(([k])=>shotOn(k,cur)).map(([k,n0,h],ix)=>{const n=(ix+1)+'. '+n0;const p=cur.shots[k];if(k==='tag'&&cur.numNotFound&&!p)return`<div class="slot" style="border-style:solid;opacity:.6">${esc(n)}<small>not needed: number not found</small></div>`;return`<label class="slot ${p?'done':''} ${p?.up?'up':''} ${OPT_SHOTS.includes(k)&&!p?'optsl':''}">${p?`<img src="${esc(p.url)}" alt=""><span>${esc(n)} ✓ tap to retake</span>`:`${ghost(k)}<span class="lbl">${esc(n)}${h?`<small>${esc(h)}</small>`:''}</span>`}<input type="file" accept="image/${"*"}" capture="environment" data-k="${k}"></label>`}).join('');
  el.querySelectorAll('input').forEach(i=>i.onchange=async()=>{const f=i.files[0],k=i.dataset.k;i.value='';if(!f)return;
   const old=cur.shots[k],p={up:true,url:URL.createObjectURL(f)};cur.shots[k]=p;drawSlots();
   try{const r=await upOne(f);if(cur.shots[k]===p)cur.shots[k]=r}catch(e){if(cur.shots[k]===p){if(old)cur.shots[k]=old;else delete cur.shots[k]}msg('A photo failed to upload. Check signal and try again.')}

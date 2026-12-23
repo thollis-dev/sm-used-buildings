@@ -179,9 +179,10 @@ textarea{min-height:90px;resize:vertical}
   .lf{display:flex;gap:8px;align-items:center;margin-top:8px}.lf select{flex:1}.lf b{font-family:"Barlow Condensed",sans-serif;font-size:20px;white-space:nowrap}
   </style>
   <div class="step" data-s="3" hidden>
-   <h2>Doors and windows</h2><p class="hint">Add every door and window: a photo, what kind it is, and good or broken. At least one door.</p>
+   <h2>Doors, windows and wiring</h2><p class="hint">Add every door and window: a photo, what kind it is, and good or broken. At least one door. Then answer electrical and insulation at the bottom.</p>
    <div id="doors"></div><button class="btn add" id="add-door" type="button">+ Add a door</button>
    <div id="wins" style="margin-top:14px"></div><button class="btn add" id="add-win" type="button">+ Add a window</button>
+   <div id="feats" style="margin-top:14px"></div>
   </div>
 
   <style>
@@ -228,10 +229,10 @@ textarea{min-height:90px;resize:vertical}
   </div>
 
   <div class="nav"><button class="btn" id="back">Back</button><button class="btn next" id="next">Next</button></div>
-  <button class="btn sm" id="del" hidden style="margin-top:14px;background:transparent;color:var(--bad);border-color:#5a2a26">Delete this building</button>
+  <button class="btn sm" id="del" hidden style="display:block;margin:72px auto 0;background:transparent;color:var(--bad);border-color:#5a2a26">Delete this building</button>
  </div>
 </section>
-<style></style><datalist id="dl-style"></datalist><datalist id="dl-color"><option value="Unsure"></datalist><datalist id="dl-roof"></datalist>
+<style>#del[hidden]{display:none!important}</style><datalist id="dl-style"></datalist><datalist id="dl-color"><option value="Unsure"></datalist><datalist id="dl-roof"></datalist>
 
 <style>
 .done-card{text-align:center;padding:30px 18px}
@@ -259,6 +260,15 @@ textarea{min-height:90px;resize:vertical}
   <div class="mgrid" id="qa-grid"></div>
   <ul><li>Whole building in the picture, nothing cut off</li><li>Straight and level, not tilted</li><li>Sharp, not blurry or too dark</li><li>No trash, people or trucks in the way</li></ul>
   <div class="macts"><button class="btn no" id="qa-no">No, retake</button><button class="go yes" id="qa-yes">Yes, continue</button></div>
+ </div>
+</div>
+<div class="modal" id="delq" hidden role="alertdialog" aria-modal="true" aria-labelledby="delq-t" aria-describedby="delq-s">
+ <div class="mbox" style="border-color:var(--bad)">
+  <h2 id="delq-t" style="color:var(--bad)">Delete this building?</h2>
+  <div class="cmp" style="grid-template-columns:1fr;margin-top:12px"><div id="delq-b"></div></div>
+  <p id="delq-s" style="margin:12px 0 0;font-size:15px">This takes the building out of the app and off the Google Sheet, with everything entered for it. The app can't bring it back.</p>
+  <button type="button" class="go" id="delq-no" style="margin-top:16px;min-height:64px;font-size:26px">Keep it</button>
+  <button type="button" class="btn" id="delq-yes" style="display:block;width:100%;margin-top:28px;min-height:52px;background:transparent;border:2px solid var(--bad);color:var(--bad)">Yes, delete it</button>
  </div>
 </div>
 <div class="modal" id="dup" hidden role="dialog" aria-modal="true" aria-labelledby="dup-t">
@@ -2652,11 +2662,16 @@ const OPT_SHOTS=['sheet'];
 
 const CHECKS=[['knobs','Doorknobs working','No'],['keys','Keys in building and screwed to the wall','No','Yes'],['latches','Slide latches working','No'],['paintok','Paint in good condition','No'],['needpaint','Needs painted','Yes'],['trim','Metal trim bent or missing','Yes'],['roof','Roof bent or missing','Yes'],['graffiti','Customer graffiti','Yes'],['trash','Trash, blocks, materials, etc. need removed','Yes'],['misc','Leftover screws, shelving or attachments','Yes'],['pricesheet','Price sheet / QR tag in building','','Yes']];
 const DOORS=['6×6','3 ft short','3 ft tall','9 light','6 panel','Roll-up','Other'],WINS=['2×3','3×3','Other'],WALLS=['Standard wall','Tall wall'];
+// electrical and insulation: Yes / No / Unsure, then what's there and one photo when Yes (photos live in checkPh)
+const FEATS={elec:{name:'Electrical',q:'Does it have electrical?',more:'What does it have?',items:['Breaker box','Outlets','Light switches','Lights','Wires only','Other'],ph:'+ Photo of the electrical'},
+ insul:{name:'Insulation',q:'Does it have insulation?',more:'Where is it?',items:['Walls','Ceiling','Floor','Other'],ph:'+ Photo of the insulation'}};
+const featText=(k,b)=>{const f=b&&b[k];if(!f||!f.has)return'';if(f.has!=='Yes')return f.has;const it=(f.items||[]).map(x=>x==='Other'?(f.other||''):x.toLowerCase()).filter(Boolean).join(', ');return'Yes'+(it?': '+it:'')};
+const featMiss=(k,b)=>{const f=b[k];if(!f||!f.has)return'Answer: '+FEATS[k].q;if(f.has!=='Yes')return'';if(!(f.items||[]).length)return FEATS[k].name+': tap '+(k==='elec'?'what it has.':'where the insulation is.');if(f.items.includes('Other')&&!(f.other||'').trim())return FEATS[k].name+': Other needs a write-in.';if(!b.checkPh?.[k]?.id)return'Take the photo of the '+FEATS[k].name.toLowerCase()+'.';return''};
 const STYLES=['Yard Barn','Utility Shed','Lofted Barn','Garden Shed','Garden Barn','Garage Barn','Garage Shed','Front Porch Shed','Front Porch Barn','Side Porch Shed','Side Porch Barn','Lean To Shed','Deluxe Cabin','Deluxe Utility','Other'];
 const styleName=b=>b.style==='Other'?('Other: '+(b.styleOther||'?')):(b.style||'');
 const KINDS=['New','Used','Unknown'];
 const SPOTS=['Metal trim','Siding','Hole in wall','Floor','Door','Window','Roof','Paint','Loft','Ramp / skids','Other'];
-const STEPS=['Building info','Main photos','Doors and windows','Checklist','Damage','Anything else','Save'];
+const STEPS=['Building info','Main photos','Doors, windows and wiring','Checklist','Damage','Anything else','Save'];
 const GH={
 inback:'<path d="M20 20h120v80H20z"/><path class="hl" d="M58 34h44v66H58z"/><path d="M20 20l38 14M140 20l-38 14M20 100l38 0M140 100h-38"/>',
 loft:'<path d="M20 100V40l60-24 60 24v60"/><path class="hl" d="M20 56h120v14H20z"/><path d="M40 70v30M120 70v30"/>',
@@ -2683,7 +2698,7 @@ const localDup=id=>all.find(b=>sameId(b,id))||(QUEUE.find(q=>sameId(q.rec,id))||
 const zeroNum=v=>/^[0\s-]*$/.test(String(v||''))&&String(v||'').trim()!=='';
 const money=n=>n?'$'+Number(n).toLocaleString('en-US'):'';
 const pillCls=s=>s==='Needs review'?'r':(s==='Ready to list'||s==='Listed')?'g':s==='Sold'?'':'w';
-const needPh=(k,b)=>{const c=CHECKS.find(x=>x[0]===k);const a=(b||cur).check?.[k];return !!c&&!!a&&(c[3]?a===c[3]:a===c[2])};
+const needPh=(k,b)=>{if(FEATS[k])return(b||cur)[k]?.has==='Yes';const c=CHECKS.find(x=>x[0]===k);const a=(b||cur).check?.[k];return !!c&&!!a&&(c[3]?a===c[3]:a===c[2])};
 const issues=b=>CHECKS.filter(([k,,bad])=>bad&&b.check?.[k]===bad).map(c=>c[1]);
 const opSum=a=>(a||[]).map(o=>`${o.size||'?'}${o.cond&&o.cond!=='Good'?' ('+o.cond.toLowerCase()+')':''}`).join(', ');
 const cover=b=>b.shots?.front||b.photos?.[0];
@@ -2727,12 +2742,12 @@ function blank(){return{num:'',loc:'',style:'',w:'',l:'',paint:'',trim:'',roof:'
 function load(b){cur=JSON.parse(JSON.stringify(b));['doors','wins','lofts','photos','damage','others'].forEach(k=>cur[k]=cur[k]||[]);cur.shots=cur.shots||{};cur.check=cur.check||{};cur.checkPh=cur.checkPh||{};
  $('#num-hint').textContent='';dupHit=null;$('#f-num').value=cur.num;$('#f-spot').value=cur.spot||'';$('#f-pin').value=cur.pinUrl||'';$('#pin-go').textContent=cur.gps||cur.pinUrl?'Drop pin again':'Drop pin here';showPin();$('#f-style-other').value=cur.styleOther||'';$('#f-style').onchange=()=>{cur.style=$('#f-style').value;$('#other-wrap').hidden=cur.style!=='Other';draft()};$('#f-nf').checked=!!cur.numNotFound;$('#f-nf').disabled=!!cur._id;$('#f-num').disabled=!!cur.numNotFound;$('#f-w').value=cur.w;$('#f-l').value=cur.l;
  $('#f-paint').value=cur.paint;$('#f-trim').value=cur.trim;$('#f-roof').value=cur.roof;colorSync();$('#f-notes').value=cur.notes;
- $('#del').hidden=!cur._id||ROLE!=='manager';$('#editing').textContent=cur._id?'Editing #'+cur.num:'';drawAll()}
+ $('#editing').textContent=cur._id?'Editing #'+cur.num:'';drawAll()}
 function drawAll(){seg($('#f-kind'),KINDS,()=>cur.kind,v=>cur.kind=v);seg($('#f-loc'),LOCS,()=>cur.loc,v=>cur.loc=v);seg($('#f-cond'),CONDS,()=>cur.cond,v=>cur.cond=v);seg($('#f-wall'),WALLS,()=>cur.wall,v=>cur.wall=v);$('#f-style').innerHTML='<option value="">Pick a style</option>'+[...STYLES.filter(x=>x!=='Other')].sort().concat(['Other']).map(x=>`<option${x===cur.style?' selected':''}>${esc(x)}</option>`).join('');$('#other-wrap').hidden=cur.style!=='Other';
- drawLofts();drawSpot();drawSlots();drawOps('doors',DOORS,'Door');drawOps('wins',WINS,'Window');drawChecks();drawOthers();drawDmg();drawThumbs($('#ph'),cur.photos)}
+ drawLofts();drawSpot();drawSlots();drawOps('doors',DOORS,'Door');drawOps('wins',WINS,'Window');drawFeats();drawChecks();drawOthers();drawDmg();drawThumbs($('#ph'),cur.photos)}
 function collect(){Object.assign(cur,{num:$('#f-num').value.trim(),spot:$('#f-spot').value.trim(),styleOther:$('#f-style-other').value.trim(),w:$('#f-w').value,l:$('#f-l').value,
  paint:$('#f-paint').value.trim(),trim:$('#f-trim').value.trim(),roof:$('#f-roof').value.trim(),notes:$('#f-notes').value.trim()})}
-function go(s){step=s;if(s===2&&typeof drawSlots==='function')drawSlots();document.querySelectorAll('.step').forEach(el=>el.hidden=+el.dataset.s!==s);
+function go(s){step=s;$('#del').hidden=!(s===1&&cur&&cur._id&&ROLE==='manager');if(s===2&&typeof drawSlots==='function')drawSlots();document.querySelectorAll('.step').forEach(el=>el.hidden=+el.dataset.s!==s);
  $('#rail').innerHTML=STEPS.map((n,i)=>`<button type="button" class="${i+1===s?'on':i+1<s?'done':''}" aria-label="Step ${i+1}: ${n}"></button>`).join('');
  [...$('#rail').children].forEach((b,i)=>b.onclick=()=>{collect();if(i+1<step||!check(step))go(i+1)});
  $('#stepno').textContent=`STEP ${s} OF 7 · ${STEPS[s-1].toUpperCase()}`;
@@ -2748,7 +2763,8 @@ function check(s){collect();
  if(s===2){const m=SHOTS.filter(([k])=>shotOn(k,cur)&&!OPT_SHOTS.includes(k)&&!cur.shots[k]?.id&&!(k==='tag'&&cur.numNotFound)).map(x=>x[1].replace(/^\d+\. /,''));if(m.length)return'Still need photos: '+m.join(', ')+'.'}
  if(s===3){if(!cur.doors.length)return'Add at least one door.';
   const bo=[...cur.doors.map((o,i)=>['Door '+(i+1),o]),...cur.wins.map((o,i)=>['Window '+(i+1),o])].filter(([,o])=>!o.photo?.id||!o.size||!o.cond||(o.conds||[]).includes('Damaged')&&!o.dmg).map(x=>x[0]);
-  if(bo.length)return'Finish the photo, the type and the condition for: '+bo.join(', ')+'. Other and Damaged need a write-in.'}
+  if(bo.length)return'Finish the photo, the type and the condition for: '+bo.join(', ')+'. Other and Damaged need a write-in.';
+  for(const k of Object.keys(FEATS)){const m=featMiss(k,cur);if(m)return m}}
  if(s===4){const nc=CHECKS.filter(([k])=>!cur.check[k]);if(nc.length)return'Answer: '+nc.map(c=>c[1]).join(', ')+'.';
   const np=CHECKS.filter(([k])=>needPh(k)&&!cur.checkPh[k]?.id);if(np.length)return'Take the photo for: '+np.map(c=>c[1]).join(', ')+'.';
   const bo=cur.others.findIndex(o=>!o.note.trim()||!o.photos.some(p=>p.id));if(bo>-1)return`Other issue ${bo+1} needs a description and at least one photo.`}
@@ -2795,9 +2811,21 @@ $('#qa-yes').onclick=()=>{$('#qa').hidden=true;cur.photosOk=true;go(3)};
 $('#next-b').onclick=()=>{load(blank());go(1);view('wiz');refresh();setTimeout(()=>$('#f-num').focus(),50)};
 $('#more-b').onclick=()=>{const b=all.find(x=>sameId(x,slug(lastSaved)));if(b){load(b);go(1);view('wiz')}};
 $('#home-b').onclick=()=>view('home');
-$('#del').onclick=async()=>{if(!cur._id)return;const b=$('#del');
- if(b.dataset.sure!=='1'){b.dataset.sure='1';b.textContent='Tap again to delete for good';setTimeout(()=>{b.dataset.sure='';b.textContent='Delete this building'},4000);return}
- try{await run('del',{id:cur._id});dropDraft();await refresh();view('home')}catch(e){msg('Delete failed: '+e.message)}};
+let delT=0;
+const delClose=()=>{clearTimeout(delT);$('#delq').hidden=true};
+$('#del').onclick=()=>{if(!cur._id)return;const y=$('#delq-yes');
+ $('#delq-t').textContent=`Delete building #${cur.num}?`;$('#delq-b').innerHTML=cmpCard(cur);y.textContent=`Yes, delete #${cur.num}`;
+ // the delete button wakes up after a second, so a double tap can't hit it
+ y.disabled=true;y.style.opacity=.4;clearTimeout(delT);delT=setTimeout(()=>{y.disabled=false;y.style.opacity=''},1000);
+ $('#delq').hidden=false;$('#delq-no').focus({preventScroll:true})};
+$('#delq-no').onclick=delClose;
+$('#delq').onclick=e=>{if(e.target===$('#delq')&&!$('#delq-no').disabled)delClose()};
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('#delq').hidden&&!$('#delq-no').disabled)delClose()});
+$('#delq-yes').onclick=async()=>{const id=cur&&cur._id,num=cur&&cur.num,y=$('#delq-yes'),n=$('#delq-no');if(!id||y.disabled)return;
+ y.disabled=n.disabled=true;y.textContent='Deleting…';
+ try{await run('del',{id});dropDraft();delClose();await refresh();view('home')}
+ catch(e){delClose();msg(isNet(e)?`No answer from Google, so #${num} may still be there. Check your signal, look in Inventory, then try again.`:'Delete failed: '+e.message)}
+ finally{y.disabled=n.disabled=false}};
 ['#f-num','#f-spot','#f-style-other','#f-w','#f-l','#f-paint','#f-trim','#f-roof','#f-notes'].forEach(s=>$(s).addEventListener('change',()=>{collect();draft()}));
 
 
@@ -2951,6 +2979,20 @@ function drawOps(k,_s,name){const el=$('#'+k),arr=cur[k];arr.forEach(o=>opInit(k
 $('#add-door').onclick=()=>{cur.doors.push({photo:null,opt:'',txt:'',size:'',cond:'',conds:[],dmg:''});drawOps('doors',0,'Door')};
 $('#add-win').onclick=()=>{cur.wins.push({photo:null,opt:'',txt:'',size:'',cond:''});drawOps('wins',0,'Window')};
 
+function drawFeats(){const el=$('#feats');
+ el.innerHTML=Object.entries(FEATS).map(([k,F])=>{const f=cur[k]||{},p=cur.checkPh[k],yes=f.has==='Yes';
+  return`<div class="op2" data-f="${k}"><div class="hd"><span>${F.name}</span></div><div class="mini">${F.q}</div><div class="tiles hs" style="grid-template-columns:repeat(3,minmax(0,1fr))">${['Yes','No','Unsure'].map(a=>`<button type="button" style="grid-column:auto;text-align:center" class="${f.has===a?'on':''}">${a}</button>`).join('')}</div>
+  ${yes?`<div class="mini">${F.more} <small>— pick all that apply</small></div><div class="tiles it">${F.items.map(a=>`<button type="button" class="${(f.items||[]).includes(a)?'on':''}">${a}</button>`).join('')}</div>${(f.items||[]).includes('Other')?`<input type="text" class="ox" placeholder="Required: what is it?" value="${esc(f.other||'')}" style="margin-top:8px">`:''}
+  <label class="slot ${p?'done':''} ${p?.up?'up':''}" style="aspect-ratio:auto;min-height:${p?'180px':'70px'};margin-top:10px">${p?`<img src="${esc(p.url)}" alt=""><span>Photo ✓ tap to retake</span>`:F.ph}<input type="file" accept="image/${"*"}" capture="environment"></label>`:''}</div>`}).join('');
+ [...el.children].forEach(c=>{const k=c.dataset.f,F=FEATS[k],f=()=>cur[k]=cur[k]||{has:'',items:[],other:''};
+  [...c.querySelector('.hs').children].forEach((b,i)=>b.onclick=()=>{f().has=['Yes','No','Unsure'][i];drawFeats();draft()});
+  c.querySelectorAll('.it button').forEach((b,i)=>b.onclick=()=>{const o=f(),v=F.items[i];o.items=(o.items||[]).includes(v)?o.items.filter(x=>x!==v):[...(o.items||[]),v];drawFeats();draft();if(v==='Other'&&o.items.includes(v))$('#feats [data-f="'+k+'"] .ox')?.focus()});
+  const ox=c.querySelector('.ox');if(ox){ox.oninput=()=>{f().other=ox.value.trim()};ox.onchange=draft}
+  const i=c.querySelector('input[type=file]');if(i)i.onchange=async()=>{const file=i.files[0];i.value='';if(!file)return;
+   const old=cur.checkPh[k],p={up:true,url:URL.createObjectURL(file)};cur.checkPh[k]=p;drawFeats();
+   try{const r=await upOne(file);if(cur.checkPh[k]===p)cur.checkPh[k]=r}catch(e){if(cur.checkPh[k]===p){if(old)cur.checkPh[k]=old;else delete cur.checkPh[k]}msg('A photo failed to upload. Check signal and try again.')}
+   drawFeats();draft()}})}
+
 function drawChecks(){if(cur.check.pricesheet==='Yes'&&!cur.checkPh.pricesheet&&cur.shots.sheet?.id)cur.checkPh.pricesheet=cur.shots.sheet;
  if(cur.check.pricesheet==='Yes'&&cur.checkPh.pricesheet?.id&&!cur.shots.sheet)cur.shots.sheet=cur.checkPh.pricesheet;
  $('#checks').innerHTML=CHECKS.map(([k,q,bad,ph])=>{const p=cur.checkPh[k],need=needPh(k);
@@ -2986,7 +3028,7 @@ $('#add-dmg').onclick=()=>{cur.damage.push({spot:'',note:'',photos:[]});drawDmg(
 function cmpCard(b){const ph=cover(b)||b.shots?.spot;const rows=[['Type',b.kind],['Style',styleName(b)],['Size',b.w&&b.l?b.w+'×'+b.l:''],['Colors',[b.paint,b.trim,b.roof].filter(Boolean).join(' / ')],['Where',b.loc],['Logged',[b.createdBy,b.createdAt?new Date(b.createdAt).toLocaleDateString():''].filter(Boolean).join(', ')]];
  return (ph?`<img src="${esc(ph.url)}" alt="">`:'<img alt="">')+`<dl>${rows.map(([k,v])=>`<dt>${esc(k)}</dt><dd>${esc(v||'—')}</dd>`).join('')}</dl>`}
 function summary(b){return[b.kind,b.w&&b.l?`${b.w}×${b.l}`:'',styleName(b),b.wall,(b.lofts||[]).length?(b.lofts.length===1?'loft':b.lofts.length+' lofts')+' ('+b.lofts.map(l=>l.ft+' ft').join(', ')+')':'',[b.paint,b.trim,b.roof].filter(Boolean).length?`${b.paint||'?'} / ${b.trim||'?'} trim / ${b.roof||'?'} roof`:''].filter(Boolean).join(' · ')}
-function drawSum(){const b=cur,rows=[['Building','#'+b.num],['Where',b.loc],['Map pin',pinLink(b)?'saved':'missing'],['Spot notes',b.spot||'—'],['Building',summary(b)],['Condition',b.cond],['Doors',opSum(b.doors)||'none'],['Windows',opSum(b.wins)||'none'],
+function drawSum(){const b=cur,rows=[['Building','#'+b.num],['Where',b.loc],['Map pin',pinLink(b)?'saved':'missing'],['Spot notes',b.spot||'—'],['Building',summary(b)],['Condition',b.cond],['Doors',opSum(b.doors)||'none'],['Windows',opSum(b.wins)||'none'],['Electrical',featText('elec',b)||'—'],['Insulation',featText('insul',b)||'—'],
  ['Checklist',issues(b).join(' · ')||'no problems'],['Other issues',(b.others||[]).map(o=>o.note).join(' | ')||'none'],['Damage',b.damage.map(d=>d.spot+': '+d.note).join(' | ')||'none'],['Photos',allPics(b).length+' total'],['Notes',b.notes||'—']];
  $('#sum').innerHTML=(cover(b)?`<img class="cov" src="${esc(cover(b).url)}" alt="">`:'')+`<dl class="sum">${rows.map(([k,v])=>`<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join('')}</dl>`}
 
@@ -3012,7 +3054,7 @@ function drawReview(){const f=$('#rv-st').value,rows=all.filter(b=>!f||b.status=
  $('#rv').innerHTML=rows.length?rows.map(b=>`<div class="card" data-id="${esc(b._id)}"><div class="rv"><div>
   <h2 class="num" style="margin:0;font-size:34px;color:var(--y)">#${esc(b.num)}</h2>${b.dupOf||b.possibleDup?`<div class="pill r" style="display:inline-block;margin:4px 6px 4px 0">Possible duplicate of #${esc(b.dupOf||b.possibleDup)}</div>`:''}${b.numNotFound?'<div class="pill r" style="display:inline-block;margin:4px 0">Number not found</div>':''}<div class="sub">${esc(summary(b))}<br>${esc(b.loc||'')} · ${esc(b.spot||'')}${pinLink(b)?` · <a href="${esc(pinLink(b))}" style="color:var(--y)">Map</a>`:''}<br>${esc(b.cond||'')} condition · keys in building and screwed to the wall: ${esc(b.check?.keys||'?')} · price sheet in building: ${esc(b.check?.pricesheet||'?')}</div>
   <div class="gal" style="margin-top:10px">${allPics(b).map(p=>`<img src="${esc(p.url)}" alt="" loading="lazy">`).join('')}</div>
-  <p style="font-size:14px;margin:10px 0 0"><b>Other issues:</b> ${esc((b.others||[]).map(o=>o.note).join(' · ')||'none')}<br><b>Checklist:</b> ${issues(b).length?`<span style="color:var(--bad)">${esc(issues(b).join(' · '))}</span>`:(Object.keys(b.check||{}).length?'no problems flagged':'not filled in')}<br><b>Doors:</b> ${esc(opSum(b.doors)||'none')}<br><b>Windows:</b> ${esc(opSum(b.wins)||'none')}</p>
+  <p style="font-size:14px;margin:10px 0 0"><b>Other issues:</b> ${esc((b.others||[]).map(o=>o.note).join(' · ')||'none')}<br><b>Checklist:</b> ${issues(b).length?`<span style="color:var(--bad)">${esc(issues(b).join(' · '))}</span>`:(Object.keys(b.check||{}).length?'no problems flagged':'not filled in')}<br><b>Doors:</b> ${esc(opSum(b.doors)||'none')}<br><b>Windows:</b> ${esc(opSum(b.wins)||'none')}<br><b>Electrical:</b> ${esc(featText('elec',b)||'not filled in')}<br><b>Insulation:</b> ${esc(featText('insul',b)||'not filled in')}</p>
   <ul class="fx">${(b.damage||[]).map(d=>`<li><b>${esc(d.spot||'Damage')}:</b> ${esc(d.note||'(no note)')}</li>`).join('')||'<li>No damage logged</li>'}</ul>
   ${b.notes?`<p style="font-size:14px">${esc(b.notes)}</p>`:''}</div>
   <div>${b.numNotFound||b.dupOf?'<label style="margin-top:0">Real building number <small>— once you sort it out</small></label><input type="text" class="rn">':''}<label${b.numNotFound?'':' style="margin-top:0"'}>Decision</label><select class="st">${STATUSES.map(s=>`<option ${s===b.status?'selected':''}>${esc(s)}</option>`).join('')}</select>
@@ -3052,9 +3094,9 @@ table.g{width:100%;border-collapse:separate;border-spacing:.2in}td.t{width:50%;h
 .b{padding:10px 12px}.s{font-size:24pt;font-weight:bold}.p{font-size:32pt;font-weight:bold;background:#ffcc00;display:inline-block;padding:0 6px;margin:6px 0}
 .m{font-size:13pt;font-weight:bold}.d{font-size:11pt;margin:6px 0}.q td{vertical-align:middle}.qt{font-size:12pt;padding-left:10px}.f{font-size:7pt;color:#333;margin-top:6px}
 </style></head><body><table class="g">${body}</table></body></html>`}
-function csv(rows){const H=['building_number','slug','web_address','location','spot_notes','map_link','style','width_ft','length_ft','paint','trim','roof','condition','status','price','monthly','term_months','total_to_own','wall','lofts','doors','windows','damage_notes','checklist_issues','keys_in_building','price_sheet_in_building','photo_count'];
+function csv(rows){const H=['building_number','slug','web_address','location','spot_notes','map_link','style','width_ft','length_ft','paint','trim','roof','condition','status','price','monthly','term_months','total_to_own','wall','lofts','doors','windows','damage_notes','checklist_issues','keys_in_building','price_sheet_in_building','photo_count','electrical','insulation'];
  const q=v=>{v=String(v??'');return /[",\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v};
- return[H.join(','),...rows.map(b=>[b.num,slug(b.num).toLowerCase(),url(b),b.loc,b.spot,pinLink(b),styleName(b),b.w,b.l,b.paint,b.trim,b.roof,b.cond,b.status,b.price,b.monthly,b.term,b.total,b.wall,(b.lofts||[]).map(l=>l.ft+' ft').join(' | '),opSum(b.doors),opSum(b.wins),(b.damage||[]).map(d=>(d.spot?d.spot+': ':'')+d.note).join(' | '),issues(b).join(' | '),b.check?.keys||'',b.check?.pricesheet||'',allPics(b).length].map(q).join(','))].join('\n')}
+ return[H.join(','),...rows.map(b=>[b.num,slug(b.num).toLowerCase(),url(b),b.loc,b.spot,pinLink(b),styleName(b),b.w,b.l,b.paint,b.trim,b.roof,b.cond,b.status,b.price,b.monthly,b.term,b.total,b.wall,(b.lofts||[]).map(l=>l.ft+' ft').join(' | '),opSum(b.doors),opSum(b.wins),(b.damage||[]).map(d=>(d.spot?d.spot+': ':'')+d.note).join(' | '),issues(b).join(' | '),b.check?.keys||'',b.check?.pricesheet||'',allPics(b).length,featText('elec',b),featText('insul',b)].map(q).join(','))].join('\n')}
 $('#dl-tags').onclick=async()=>{const r=picked();if(!r.length){msg('Check at least one building first.');return}
  const b=$('#dl-tags');b.disabled=true;b.textContent='Making PDF…';
  try{const x=await run('tags',{html:tagSheet(r)});$('#tagout').innerHTML=`Tag sheet ready: <a href="${esc(x.url)}" target="_blank" style="color:var(--y)">open the PDF</a>, then print it.`}catch(e){msg('Could not make the tag sheet: '+e.message)}

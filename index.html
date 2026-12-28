@@ -2740,7 +2740,7 @@ $('#fl-loc').innerHTML+=LOCS.map(s=>`<option>${esc(s)}</option>`).join('');
 
 function view(v){if((v==='review'||v==='tags')&&ROLE!=='manager')v='home';['gate','home','wiz','done','list','review','tags'].forEach(x=>$('#v-'+x).hidden=x!==v);$('#go-home').hidden=v==='home'||v==='gate';msg('');scrollTo({top:0});
  if(v==='home')drawHome();if(v==='list')drawList();if(v==='review')drawReview();if(v==='tags')drawTags();
- if(['home','list','review','tags'].includes(v)&&getDraft())lockUp(()=>view('home'));else lockOff()}
+ if(['home','list','review','tags'].includes(v)&&getDraft()){if(!camBack())lockUp(()=>view('home'))}else lockOff()}
 $('#go-home').onclick=$('#logo').onclick=()=>{if($('#v-gate').hidden)leave(()=>view('home'))};
 document.querySelectorAll('.menu button').forEach(b=>b.onclick=()=>view(b.dataset.v));
 
@@ -2751,6 +2751,11 @@ const snap=(b,noNum)=>JSON.stringify(clean(b,true),(k,v)=>k==='url'||k==='photos
 const unfinished=()=>!!cur&&(PICKED||uploading()||snap(cur)!==BASE);
 function draft(){try{if(!unfinished()){if(!$('#v-wiz').hidden)dropDraft();return}localStorage.setItem('smub-draft',JSON.stringify({cur:clean(cur,true),step}))}catch(e){}}
 function dropDraft(){try{localStorage.removeItem('smub-draft')}catch(e){}}
+// a camera is about to open: keep everything on the screen, and leave a mark so a restart comes back here
+function camMark(){try{collect();draft();localStorage.setItem('smub-cam',JSON.stringify({t:Date.now(),step}))}catch(e){}}
+document.addEventListener('pointerdown',()=>{try{localStorage.removeItem('smub-cam')}catch(e){}},true);
+function camBack(){let m=null;try{m=JSON.parse(localStorage.getItem('smub-cam')||'null');localStorage.removeItem('smub-cam')}catch(e){}
+ if(!m||Date.now()-m.t>9e5)return false;$('#resume').onclick().then(()=>{go(m.step);msg('The phone closed the app while the camera was open. Everything before that is still here. Take that last photo again.')});return true}
 function getDraft(){try{return JSON.parse(localStorage.getItem('smub-draft')||'null')}catch(e){return null}}
 
 function drawHome(){drawQ();const d=getDraft();$('#resume').hidden=!d;$('#discard').hidden=!d;$('#discard').textContent='Throw away this unfinished building';if(d)$('#resume').textContent=`Resume building #${d.cur.num||'(no number yet)'} · step ${d.step} of ${STEPS.length}`;
@@ -2878,7 +2883,8 @@ $('#delq-yes').onclick=async()=>{const id=cur&&cur._id,num=cur&&cur.num,y=$('#de
 ['#f-num','#f-spot','#f-style-other','#f-w','#f-l','#f-paint','#f-trim','#f-roof','#f-notes'].forEach(s=>$(s).addEventListener('change',()=>{collect();draft()}));
 
 
-async function shrink(file){const img=await createImageBitmap(file).catch(()=>null);if(!img)return file;
+const PX='data:image/gif;base64,R0lGODlhAQABAAAAACw=',pre=f=>f.size>15e5?PX:URL.createObjectURL(f);
+async function shrink(file){const img=await(file.size>15e5?createImageBitmap(file,{resizeWidth:1600,resizeQuality:'high'}).catch(()=>createImageBitmap(file)):createImageBitmap(file)).catch(()=>null);if(!img)return file;
  const s=Math.min(1,1600/Math.max(img.width,img.height)),c=document.createElement('canvas');
  c.width=Math.round(img.width*s);c.height=Math.round(img.height*s);c.getContext('2d').drawImage(img,0,0,c.width,c.height);
  return await new Promise(r=>c.toBlob(b=>r(b||file),'image/webp',.82))}
@@ -2950,26 +2956,26 @@ function drawSpot(){const p=cur.shots.spot,el=$('#spotslot');
  el.innerHTML=`<label class="slot ${p?'done':''} ${p?.up?'up':''}" style="aspect-ratio:16/7">${p?`<img src="${esc(p.url)}" alt=""><span>Spot photo ✓ tap to retake</span>`:ghost('spot').replace('class="gi"','class="gi gw"')+'<span class="lbl">+ Spot photo<small>wide shot of where it sits on the lot</small></span>'}<input type="file" accept="image/${"*"}" capture="environment"></label>`;
  
  el.querySelector('input').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;
-  const g=await exifGps(f);if(g&&!cur.gps&&!cur.pinUrl){cur.gps=g;showPin()}const old=p,np={up:true,url:URL.createObjectURL(f)};cur.shots.spot=np;drawSpot();
+  const g=await exifGps(f);if(g&&!cur.gps&&!cur.pinUrl){cur.gps=g;showPin()}const old=p,np={up:true,url:pre(f)};cur.shots.spot=np;drawSpot();
   try{const r=await upOne(f);if(cur.shots.spot===np)cur.shots.spot=r}catch(err){if(cur.shots.spot===np){if(old)cur.shots.spot=old;else delete cur.shots.spot}msg('A photo failed to upload. Check signal and try again.')}
   drawSpot();draft()}}
 function drawSlots(){const el=$('#slots');
  el.innerHTML=SHOTS.filter(([k])=>shotOn(k,cur)).map(([k,n0,h],ix)=>{const n=(ix+1)+'. '+n0;const p=cur.shots[k];if(k==='tag'&&cur.numNotFound&&!p)return`<div class="slot" style="border-style:solid;opacity:.6">${esc(n)}<small>not needed: number not found</small></div>`;return`<label class="slot ${p?'done':''} ${p?.up?'up':''} ${OPT_SHOTS.includes(k)&&!p?'optsl':''}">${p?`<img src="${esc(p.url)}" alt=""><span>${esc(n)} ✓ tap to retake</span>`:`${ghost(k)}<span class="lbl">${esc(n)}${h?`<small>${esc(h)}</small>`:''}</span>`}<input type="file" accept="image/${"*"}" capture="environment" data-k="${k}"></label>`}).join('');
  el.querySelectorAll('input').forEach(i=>i.onchange=async()=>{const f=i.files[0],k=i.dataset.k;i.value='';if(!f)return;
-  const old=cur.shots[k],p={up:true,url:URL.createObjectURL(f)};cur.shots[k]=p;drawSlots();
+  const old=cur.shots[k],p={up:true,url:pre(f)};cur.shots[k]=p;drawSlots();
   try{const r=await upOne(f);if(cur.shots[k]===p)cur.shots[k]=r}catch(e){if(cur.shots[k]===p){if(old)cur.shots[k]=old;else delete cur.shots[k]}msg('A photo failed to upload. Check signal and try again.')}
   drawSlots();draft()})}
 function drawKeys(){const el=$('#keyslots');
  $('#key-hint').textContent=(keyReq(cur)?'Take three close-ups of what makes this building worth buying.':'Optional on this building, because it was logged before this screen was added. Three close-ups of what makes it worth buying.')+' Get close, so a buyer can see it.';
  el.innerHTML=KEYSH.map(([k,n,h])=>{const p=cur.shots[k];return`<label class="slot ${p?'done':''} ${p?.up?'up':''}" style="aspect-ratio:${p?'4/3':'auto'};min-height:110px">${p?`<img src="${esc(p.url)}" alt=""><span>${esc(n)} ✓ tap to retake</span>`:`+ ${esc(n)}<small>${esc(h)}</small>`}<input type="file" accept="image/${"*"}" capture="environment" data-k="${k}"></label>`}).join('');
  el.querySelectorAll('input').forEach(i=>i.onchange=async()=>{const f=i.files[0],k=i.dataset.k,c=cur;i.value='';if(!f)return;
-  const old=c.shots[k],p={up:true,url:URL.createObjectURL(f)};c.shots[k]=p;drawKeys();
+  const old=c.shots[k],p={up:true,url:pre(f)};c.shots[k]=p;drawKeys();
   try{const r=await upOne(f);if(c.shots[k]===p)c.shots[k]=r}catch(e){if(c.shots[k]===p){if(old)c.shots[k]=old;else delete c.shots[k]}msg('A photo failed to upload. Check signal and try again.')}
   drawKeys();draft()})}
 function drawThumbs(el,arr){el.innerHTML=arr.map(p=>`<div class="th ${p.up?'up':''}"><img src="${esc(p.url)}" alt=""><button type="button" class="x" aria-label="Remove photo">×</button></div>`).join('');
  [...el.children].forEach((t,i)=>t.querySelector('.x').onclick=()=>{arr.splice(i,1);drawThumbs(el,arr);draft()})}
 async function addPhotos(input,arr,el){const files=[...input.files];input.value='';
- for(const f of files){const p={up:true,url:URL.createObjectURL(f)};arr.push(p);drawThumbs(el,arr);
+ for(const f of files){const p={up:true,url:pre(f)};arr.push(p);drawThumbs(el,arr);
   try{Object.assign(p,await upOne(f));delete p.up}catch(e){arr.splice(arr.indexOf(p),1);msg('A photo failed to upload. Check signal and try again.')}
   if(el.isConnected)drawThumbs(el,arr)}draft()}
 $('#f-photos').onchange=e=>addPhotos(e.target,cur.photos,$('#ph'));
@@ -3029,7 +3035,7 @@ function drawOps(k,_s,name){const el=$('#'+k),arr=cur[k];arr.forEach(o=>opInit(k
   else seg(c.querySelector('.cd'),['Good','Broken'],()=>o.cond,v=>o.cond=v);
   c.querySelector('.rm').onclick=()=>{arr.splice(i,1);drawOps(k,0,name);draft()};
   c.querySelector('input[type=file]').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;
-   const old=o.photo,p={up:true,url:URL.createObjectURL(f)};o.photo=p;drawOps(k,0,name);
+   const old=o.photo,p={up:true,url:pre(f)};o.photo=p;drawOps(k,0,name);
    try{const r=await upOne(f);if(o.photo===p)o.photo=r}catch(err){if(o.photo===p)o.photo=old;msg('A photo failed to upload. Check signal and try again.')}
    drawOps(k,0,name);draft()}})}
 $('#add-door').onclick=()=>{cur.doors.push({photo:null,opt:'',txt:'',size:'',cond:'',conds:[],dmg:''});drawOps('doors',0,'Door')};
@@ -3045,7 +3051,7 @@ function drawFeats(){const el=$('#feats');
   c.querySelectorAll('.it button').forEach((b,i)=>b.onclick=()=>{const o=f(),v=F.items[i];o.items=(o.items||[]).includes(v)?o.items.filter(x=>x!==v):[...(o.items||[]),v];drawFeats();draft();if(v==='Other'&&o.items.includes(v))$('#feats [data-f="'+k+'"] .ox')?.focus()});
   const ox=c.querySelector('.ox');if(ox){ox.oninput=()=>{f().other=ox.value.trim()};ox.onchange=draft}
   const i=c.querySelector('input[type=file]');if(i)i.onchange=async()=>{const file=i.files[0];i.value='';if(!file)return;
-   const old=cur.checkPh[k],p={up:true,url:URL.createObjectURL(file)};cur.checkPh[k]=p;drawFeats();
+   const old=cur.checkPh[k],p={up:true,url:pre(file)};cur.checkPh[k]=p;drawFeats();
    try{const r=await upOne(file);if(cur.checkPh[k]===p)cur.checkPh[k]=r}catch(e){if(cur.checkPh[k]===p){if(old)cur.checkPh[k]=old;else delete cur.checkPh[k]}msg('A photo failed to upload. Check signal and try again.')}
    drawFeats();draft()}})}
 
@@ -3056,7 +3062,7 @@ function drawChecks(){if(cur.check.pricesheet==='Yes'&&!cur.checkPh.pricesheet&&
   ${need?`<label class="slot ${p?'done':''} ${p?.up?'up':''}" style="grid-column:1/-1;aspect-ratio:auto;min-height:${p?'180px':'70px'}">${p?`<img src="${esc(p.url)}" alt=""><span>Photo ✓ tap to retake</span>`:(k==='pricesheet'?'+ Photo of the price sheet':k==='keys'?'+ Photo of the keys screwed to the wall':'+ Photo of the problem')}<input type="file" accept="image/${"*"}" capture="environment" data-p="${k}"></label>`:''}</div>`}).join('');
  $('#checks').querySelectorAll('button').forEach(b=>b.onclick=()=>{cur.check[b.dataset.k]=b.dataset.a;drawChecks();draft()});
  $('#checks').querySelectorAll('input[data-p]').forEach(i=>i.onchange=async()=>{const f=i.files[0],k=i.dataset.p;i.value='';if(!f)return;
-  const p={up:true,url:URL.createObjectURL(f)};cur.checkPh[k]=p;drawChecks();
+  const p={up:true,url:pre(f)};cur.checkPh[k]=p;drawChecks();
   try{const r=await upOne(f);if(cur.checkPh[k]===p)cur.checkPh[k]=r}catch(e){if(cur.checkPh[k]===p)delete cur.checkPh[k];msg('A photo failed to upload. Check signal and try again.')}
   drawChecks();draft()})}
 
@@ -3183,22 +3189,28 @@ setInterval(()=>{if(CODE&&$('#v-wiz').hidden)refresh()},60000);
 run('logo').then(r=>{if(r.logo)$('#logo').src=r.logo;if(r.logoJpg)LOGO_JPG=r.logoJpg}).catch(()=>{});
 
 const OV={"front": "overlays/04-back.webp", "left": "overlays/02-left-front-corner.webp", "right": "overlays/03-right-front-corner.webp", "back": "overlays/04-back.webp", "open": "overlays/01-front-open.webp", "inside": "overlays/05-inside-floor.webp", "tag": "overlays/06-inside-door-header.webp", "spot": "overlays/07-spot-on-lot.webp", "inback": "overlays/08-inside-toward-door.webp", "loft": "overlays/09-loft.webp", "porch": "overlays/10-porch.webp"};
-(()=>{const cam=document.createElement('div');cam.id='cam';cam.hidden=true;cam.innerHTML='<div class="cam-box"><video playsinline autoplay muted></video><img alt=""></div><div class="cam-top"><span id="cam-n"></span><button type="button" id="cam-x" aria-label="Close camera">✕</button></div><div class="cam-rot">Turn the phone sideways</div><div class="cam-bot"><button type="button" id="cam-sys">Phone camera</button><button type="button" id="cam-shot" aria-label="Take photo"></button><span></span></div>';document.body.appendChild(cam);
- const st=document.createElement('style');st.textContent='#cam{position:fixed;inset:0;z-index:90;background:#000;display:flex;align-items:center;justify-content:center}#cam[hidden]{display:none}.cam-box{position:relative;width:min(100vw,calc(100vh*4/3));aspect-ratio:4/3}.cam-box video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}.cam-box img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;pointer-events:none}.cam-top{position:absolute;top:0;left:0;right:0;display:flex;justify-content:space-between;align-items:center;padding:max(10px,env(safe-area-inset-top)) 14px 10px;background:linear-gradient(#000b,#0000);color:var(--y);font:700 22px Barlow Condensed,sans-serif}.cam-top button{width:52px;height:52px;border-radius:50%;border:1px solid #fff5;background:#000a;color:#fff;font-size:24px}.cam-bot{position:absolute;bottom:0;left:0;right:0;display:grid;grid-template-columns:1fr auto 1fr;align-items:center;padding:12px 16px max(16px,env(safe-area-inset-bottom));background:linear-gradient(#0000,#000b)}#cam-shot{width:76px;height:76px;border-radius:50%;border:5px solid #fff;background:var(--y)}#cam-sys{justify-self:start;min-height:44px;padding:0 12px;border:1px solid #fff5;border-radius:4px;background:#000a;color:#fff;font-weight:600}.cam-rot{position:absolute;top:40%;left:0;right:0;text-align:center;color:#fff;font-weight:700;font-size:18px;text-shadow:0 1px 4px #000;display:none}@media (orientation:portrait){.cam-rot{display:block}}@media (orientation:landscape){.cam-box{width:min(100vw,calc(100vh*4/3))}}';document.head.appendChild(st);
- let stream=null,target=null;const vid=cam.querySelector('video'),ov=cam.querySelector('.cam-box img');
- const stop=()=>{if(stream)stream.getTracks().forEach(t=>t.stop());stream=null;cam.hidden=true};
+(()=>{const cam=document.createElement('div');cam.id='cam';cam.hidden=true;cam.innerHTML='<div class="cam-box"><video playsinline autoplay muted></video><img alt=""></div><div class="cam-top"><span id="cam-n"></span><button type="button" id="cam-x" aria-label="Close camera">✕</button></div><div class="cam-rot">Turn the phone sideways</div><div class="cam-bot"><button type="button" id="cam-sys">Phone camera</button><button type="button" id="cam-shot" aria-label="Take photo"></button><button type="button" id="cam-lt" hidden>Light</button></div>';document.body.appendChild(cam);
+ const st=document.createElement('style');st.textContent='#cam{position:fixed;inset:0;z-index:90;background:#000;display:flex;align-items:center;justify-content:center}#cam[hidden]{display:none}.cam-box{position:relative;width:min(100vw,calc(100vh*4/3));aspect-ratio:4/3}.cam-box video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}.cam-box img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;pointer-events:none}.cam-top{position:absolute;top:0;left:0;right:0;display:flex;justify-content:space-between;align-items:center;padding:max(10px,env(safe-area-inset-top)) 14px 10px;background:linear-gradient(#000b,#0000);color:var(--y);font:700 22px Barlow Condensed,sans-serif}.cam-top button{width:52px;height:52px;border-radius:50%;border:1px solid #fff5;background:#000a;color:#fff;font-size:24px}.cam-bot{position:absolute;bottom:0;left:0;right:0;display:grid;grid-template-columns:1fr auto 1fr;align-items:center;padding:12px 16px max(16px,env(safe-area-inset-bottom));background:linear-gradient(#0000,#000b)}#cam-shot{width:76px;height:76px;border-radius:50%;border:5px solid #fff;background:var(--y)}#cam-sys{justify-self:start;min-height:44px;padding:0 12px;border:1px solid #fff5;border-radius:4px;background:#000a;color:#fff;font-weight:600}.cam-rot{position:absolute;top:40%;left:0;right:0;text-align:center;color:#fff;font-weight:700;font-size:18px;text-shadow:0 1px 4px #000;display:none}@media (orientation:portrait){.cam-rot{display:block}}#cam-lt{justify-self:end;min-height:44px;min-width:64px;padding:0 12px;border:1px solid #fff5;border-radius:4px;background:#000a;color:#fff;font-weight:600}#cam-lt.on{background:var(--y);color:#111}#cam-lt[hidden]{display:none}#cam.free .cam-box{width:100vw;height:100vh;height:100dvh;aspect-ratio:auto}#cam.free .cam-box video{object-fit:contain}#cam.free .cam-box img,#cam.free .cam-rot{display:none}@media (orientation:landscape){.cam-box{width:min(100vw,calc(100vh*4/3))}}';document.head.appendChild(st);
+ let stream=null,target=null,turn=0;const vid=cam.querySelector('video'),ov=cam.querySelector('.cam-box img');
+ const stop=()=>{if(stream)stream.getTracks().forEach(t=>t.stop());stream=null;cam.hidden=true;$('#cam-lt').hidden=true;$('#cam-lt').classList.remove('on')};
  const give=f=>{const dt=new DataTransfer();dt.items.add(f);target.files=dt.files;target.dispatchEvent(new Event('change'))};
  $('#cam-x').onclick=stop;
  $('#cam-sys').onclick=()=>{const t=target;stop();t.dataset.sys='1';t.click()};
- $('#cam-shot').onclick=()=>{const w=vid.videoWidth,h=vid.videoHeight;if(!w)return;let sw=w,sh=w*3/4;if(sh>h){sh=h;sw=h*4/3}const c=document.createElement('canvas');c.width=1600;c.height=1200;c.getContext('2d').drawImage(vid,(w-sw)/2,(h-sh)/2,sw,sh,0,0,1600,1200);
+ $('#cam-shot').onclick=()=>{const w=vid.videoWidth,h=vid.videoHeight;if(!w)return;let sw=w,sh=w*3/4;if(sh>h){sh=h;sw=h*4/3}const c=document.createElement('canvas');
+  // free shots keep the whole frame, upright or sideways, just the way the phone is held
+  if(cam.classList.contains('free')){const z=Math.min(1,1600/Math.max(w,h));sw=w;sh=h;c.width=Math.round(w*z);c.height=Math.round(h*z)}else{c.width=1600;c.height=1200}
+  c.getContext('2d').drawImage(vid,(w-sw)/2,(h-sh)/2,sw,sh,0,0,c.width,c.height);
   c.toBlob(b=>{if(!b)return;const f=new File([b],'shot-'+Date.now()+'.jpg',{type:'image/jpeg'});stop();give(f)},'image/jpeg',0.9)};
- async function open(input,k,name){target=input;ov.src=OV[k];$('#cam-n').textContent=name||'';cam.hidden=false;
-  try{stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'},width:{ideal:1920},height:{ideal:1440}},audio:false});vid.srcObject=stream}
-  catch(e){stop();msg('The camera is blocked. Tap the photo box again and choose the phone camera, or allow the camera in the phone settings.');input.dataset.sys='1'}}
+ async function open(input,k,name){stop();const me=++turn;target=input;cam.classList.toggle('free',!OV[k]);if(OV[k])ov.src=OV[k];$('#cam-n').textContent=name||'';cam.hidden=false;
+  try{const st=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'},width:{ideal:1920},height:{ideal:1440}},audio:false});
+   // closed before the camera was ready: switch it off, or it stays on and eats the battery
+   if(me!==turn||cam.hidden){st.getTracks().forEach(t=>t.stop());return}stream=st;vid.srcObject=st;
+   const tr=st.getVideoTracks()[0];let c={};try{c=tr.getCapabilities?tr.getCapabilities():{}}catch(e){}const lt=$('#cam-lt');lt.hidden=!c.torch;lt.onclick=()=>{const on=!lt.classList.contains('on');tr.applyConstraints({advanced:[{torch:on}]}).then(()=>lt.classList.toggle('on',on)).catch(()=>{lt.hidden=true})}}
+  catch(e){if(me!==turn)return;stop();msg('The camera is blocked. Tap the photo box again and choose the phone camera, or allow the camera in the phone settings.');input.dataset.sys='1'}}
  if(!(navigator.mediaDevices&&navigator.mediaDevices.getUserMedia&&window.DataTransfer))return;
- document.addEventListener('click',e=>{const lab=e.target.closest('label.slot');if(!lab)return;const input=lab.querySelector('input[type=file]');if(!input)return;
-  const k=input.dataset.k||(lab.closest('#spotslot')?'spot':'');if(!OV[k])return;if(input.dataset.sys==='1'){input.dataset.sys='';return}
-  e.preventDefault();const n=(SHOTS.find(x=>x[0]===k)||[0,'Spot photo'])[1];open(input,k,n)},true)})();
+ document.addEventListener('click',e=>{const lab=e.target.closest('label.slot,label.pick');if(!lab)return;const input=lab.querySelector('input[type=file]');if(!input)return;
+  const k=input.dataset.k||(lab.closest('#spotslot')?'spot':'');camMark();if(input.dataset.sys==='1'){input.dataset.sys='';return}
+  e.preventDefault();const hd=lab.closest('.op2,.dmg')?.querySelector('.hd');const n=k==='spot'?'Spot photo':(SHOTS.concat(KEYSH).find(x=>x[0]===k)||[])[1]||(hd?(hd.querySelector('span')||hd.firstChild).textContent.trim():input.dataset.p?(CHECKS.find(x=>x[0]===input.dataset.p)||[])[1]:'Photo');open(input,k,n)},true)})();
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 try{((cb)=>cb({parameter:Object.fromEntries(new URLSearchParams(location.search))}))(loc=>{const k=String((loc&&loc.parameter&&loc.parameter.k)||'').trim().toUpperCase();
  if(!CODE)$('#g-code').value=k||'SHEDMAX'})}catch(e){$('#g-code').value='SHEDMAX'}

@@ -212,6 +212,11 @@ textarea{min-height:90px;resize:vertical}
   </div>
 
   <div class="step" data-s="6" hidden>
+   <h2>Key details</h2><p class="hint" id="key-hint"></p>
+   <div class="slots" id="keyslots" style="grid-template-columns:minmax(0,1fr)"></div>
+  </div>
+
+  <div class="step" data-s="7" hidden>
    <h2>Anything else?</h2><p class="hint">Optional. Extra photos and notes for Havin.</p>
    <label class="pick">+ Take a photo<input type="file" id="f-photos" accept="image/*" capture="environment"></label>
    <div class="thumbs" id="ph"></div>
@@ -223,7 +228,7 @@ textarea{min-height:90px;resize:vertical}
   .sum dt{color:var(--mute)}.sum dd{margin:0}
   .cov{width:100%;max-height:260px;object-fit:cover;border-radius:4px;margin-top:10px;border:1px solid var(--line)}
   </style>
-  <div class="step" data-s="7" hidden>
+  <div class="step" data-s="8" hidden>
    <h2>Check it and save</h2><p class="hint">Tap any bar at the top to go back and fix something.</p>
    <div id="sum"></div>
   </div>
@@ -258,7 +263,7 @@ textarea{min-height:90px;resize:vertical}
   <h2 id="qa-t">Good enough for an ad?</h2>
   <p class="hint" style="margin:6px 0 0">These photos go on the website for customers to see. Tap any photo to see it full screen. Check every one:</p>
   <div class="mgrid" id="qa-grid"></div>
-  <ul><li>Whole building in the picture, nothing cut off</li><li>Straight and level, not tilted</li><li>Sharp, not blurry or too dark</li><li>No trash, people or trucks in the way</li></ul>
+  <ul id="qa-l"></ul>
   <div class="macts"><button class="btn no" id="qa-no">No, retake</button><button class="go yes" id="qa-yes">Yes, continue</button></div>
  </div>
 </div>
@@ -269,6 +274,14 @@ textarea{min-height:90px;resize:vertical}
   <p id="delq-s" style="margin:12px 0 0;font-size:15px">This takes the building out of the app and off the Google Sheet, with everything entered for it. The app can't bring it back.</p>
   <button type="button" class="go" id="delq-no" style="margin-top:16px;min-height:64px;font-size:26px">Keep it</button>
   <button type="button" class="btn" id="delq-yes" style="display:block;width:100%;margin-top:28px;min-height:52px;background:transparent;border:2px solid var(--bad);color:var(--bad)">Yes, delete it</button>
+ </div>
+</div>
+<div class="modal" id="lockq" hidden role="alertdialog" aria-modal="true" aria-labelledby="lockq-t" aria-describedby="lockq-s" style="z-index:60">
+ <div class="mbox">
+  <h2 id="lockq-t"></h2><p id="lockq-s" style="margin:12px 0 0;font-size:16px"></p>
+  <button type="button" class="go" id="lockq-go" style="margin-top:18px;min-height:64px;font-size:26px"></button>
+  <button type="button" class="btn" id="lockq-no" style="width:100%;margin-top:28px;min-height:52px;background:transparent">Discard it</button>
+  <button type="button" class="btn" id="lockq-yes" style="width:100%;margin-top:28px;min-height:52px;background:transparent;border:2px solid var(--bad);color:var(--bad)">Yes, discard it</button>
  </div>
 </div>
 <div class="modal" id="dup" hidden role="dialog" aria-modal="true" aria-labelledby="dup-t">
@@ -2659,6 +2672,11 @@ const STATUSES=['Needs review','Approved – fix','In repair','Sell as-is','Scra
 const SHOTS=[['front','Front','doors closed'],['left','Left side','from the front corner'],['right','Right side','from the front corner'],['back','Back','straight on'],['open','Doors open','front doors open'],['inside','Inside floor','through the open doors'],['inback','Inside toward the door','stand at the back wall, face the door'],['loft','Loft','stand under it, show the whole loft'],['porch','Porch','from the porch corner, whole porch and rail'],['tag','Number','inside, above the door'],['sheet','Build/sales sheet','optional']];
 const shotOn=(k,b)=>k==='loft'?(b.lofts||[]).length>0:k==='porch'?/Porch|Deluxe/.test(b.style||''):true;
 const OPT_SHOTS=['sheet'];
+// three close-ups of what makes the building worth buying. They live in shots, so the server files and counts them like any other photo
+const KEYSH=[['key1','Key detail 1','like the door hardware or a window'],['key2','Key detail 2','like the loft, a ramp or a workbench'],['key3','Key detail 3','anything else a buyer would love']];
+const keyN=b=>KEYSH.filter(([k])=>b.shots?.[k]?.id).length;
+// buildings saved before this screen existed can still be edited without going back to the lot
+const keyReq=b=>!b._id||KEYSH.some(([k])=>b.shots?.[k]);
 
 const CHECKS=[['knobs','Doorknobs working','No'],['keys','Keys in building and screwed to the wall','No','Yes'],['latches','Slide latches working','No'],['paintok','Paint in good condition','No'],['needpaint','Needs painted','Yes'],['trim','Metal trim bent or missing','Yes'],['roof','Roof bent or missing','Yes'],['graffiti','Customer graffiti','Yes'],['trash','Trash, blocks, materials, etc. need removed','Yes'],['misc','Leftover screws, shelving or attachments','Yes'],['pricesheet','Price sheet / QR tag in building','','Yes']];
 const DOORS=['6×6','3 ft short','3 ft tall','9 light','6 panel','Roll-up','Other'],WINS=['2×3','3×3','Other'],WALLS=['Standard wall','Tall wall'];
@@ -2671,7 +2689,7 @@ const STYLES=['Yard Barn','Utility Shed','Lofted Barn','Garden Shed','Garden Bar
 const styleName=b=>b.style==='Other'?('Other: '+(b.styleOther||'?')):(b.style||'');
 const KINDS=['New','Used','Unknown'];
 const SPOTS=['Metal trim','Siding','Hole in wall','Floor','Door','Window','Roof','Paint','Loft','Ramp / skids','Other'];
-const STEPS=['Building info','Main photos','Doors, windows and wiring','Checklist','Damage','Anything else','Save'];
+const STEPS=['Building info','Main photos','Doors, windows and wiring','Checklist','Damage','Key details','Anything else','Save'];
 const GH={
 inback:'<path d="M20 20h120v80H20z"/><path class="hl" d="M58 34h44v66H58z"/><path d="M20 20l38 14M140 20l-38 14M20 100l38 0M140 100h-38"/>',
 loft:'<path d="M20 100V40l60-24 60 24v60"/><path class="hl" d="M20 56h120v14H20z"/><path d="M40 70v30M120 70v30"/>',
@@ -2702,8 +2720,8 @@ const needPh=(k,b)=>{if(FEATS[k])return(b||cur)[k]?.has==='Yes';const c=CHECKS.f
 const issues=b=>CHECKS.filter(([k,,bad])=>bad&&b.check?.[k]===bad).map(c=>c[1]);
 const opSum=a=>(a||[]).map(o=>`${o.size||'?'}${o.cond&&o.cond!=='Good'?' ('+o.cond.toLowerCase()+')':''}`).join(', ');
 const cover=b=>b.shots?.front||b.photos?.[0];
-const allPics=b=>[...SHOTS.map(([k])=>b.shots?.[k]).filter(Boolean),b.shots?.spot,...Object.values(b.checkPh||{})].filter(Boolean).concat([...[...(b.doors||[]),...(b.wins||[])].map(o=>o.photo).filter(Boolean),...(b.photos||[]),...(b.damage||[]).flatMap(d=>d.photos||[]),...(b.others||[]).flatMap(o=>o.photos||[])]);
-const missing=b=>[...SHOTS.filter(([k])=>shotOn(k,b)&&!OPT_SHOTS.includes(k)&&!b.shots?.[k]?.id&&!(k==='tag'&&b.numNotFound)).map(s=>s[1].replace(/^\d+\. /,'')),...((b.doors||[]).some(o=>o.photo?.id)?[]:['a door'])];
+const allPics=b=>[...SHOTS.concat(KEYSH).map(([k])=>b.shots?.[k]).filter(Boolean),b.shots?.spot,...Object.values(b.checkPh||{})].filter(Boolean).concat([...[...(b.doors||[]),...(b.wins||[])].map(o=>o.photo).filter(Boolean),...(b.photos||[]),...(b.damage||[]).flatMap(d=>d.photos||[]),...(b.others||[]).flatMap(o=>o.photos||[])]);
+const missing=b=>[...SHOTS.filter(([k])=>shotOn(k,b)&&!OPT_SHOTS.includes(k)&&!b.shots?.[k]?.id&&!(k==='tag'&&b.numNotFound)).map(s=>s[1].replace(/^\d+\. /,'')),...((b.doors||[]).some(o=>o.photo?.id)?[]:['a door']),...(keyN(b)<KEYSH.length?['key details']:[])];
 const noUpload=()=>{};
 const EXEC='https:'+SL+'script.google.com/macros/s/AKfycbzIOxy4IlcqgSHG7IM3ybvonEws4ie7gL5Ye3MnKPOFIC8SCjwO7gFnNYYdci5dKDPg8g/exec';
 const gsr=(req)=>new Promise((res,rej)=>{if(!window.google?.script?.run){rej(new Error('offline'));return}google.script.run.withSuccessHandler(r=>res(r)).withFailureHandler(e=>rej(e)).api(req)});
@@ -2721,38 +2739,65 @@ $('#fl-loc').innerHTML+=LOCS.map(s=>`<option>${esc(s)}</option>`).join('');
 
 
 function view(v){if((v==='review'||v==='tags')&&ROLE!=='manager')v='home';['gate','home','wiz','done','list','review','tags'].forEach(x=>$('#v-'+x).hidden=x!==v);$('#go-home').hidden=v==='home'||v==='gate';msg('');scrollTo({top:0});
- if(v==='home')drawHome();if(v==='list')drawList();if(v==='review')drawReview();if(v==='tags')drawTags()}
-$('#go-home').onclick=$('#logo').onclick=()=>{if(!$('#v-wiz').hidden)collect(),draft();view('home')};
+ if(v==='home')drawHome();if(v==='list')drawList();if(v==='review')drawReview();if(v==='tags')drawTags();
+ if(['home','list','review','tags'].includes(v)&&getDraft())lockUp(()=>view('home'));else lockOff()}
+$('#go-home').onclick=$('#logo').onclick=()=>{if($('#v-gate').hidden)leave(()=>view('home'))};
 document.querySelectorAll('.menu button').forEach(b=>b.onclick=()=>view(b.dataset.v));
 
 
-function draft(){try{if(cur&&cur.num||cur?.photos?.length)localStorage.setItem('smub-draft',JSON.stringify({cur:clean(cur,true),step}))}catch(e){}}
+// unfinished = a new building with anything entered, a saved one with changes, or one picked back up
+let BASE='',PICKED=false,SAVING=false;
+const snap=(b,noNum)=>JSON.stringify(clean(b,true),(k,v)=>k==='url'||k==='photosOk'||noNum&&(k==='num'||k==='dupOf')?undefined:v);
+const unfinished=()=>!!cur&&(PICKED||uploading()||snap(cur)!==BASE);
+function draft(){try{if(!unfinished()){if(!$('#v-wiz').hidden)dropDraft();return}localStorage.setItem('smub-draft',JSON.stringify({cur:clean(cur,true),step}))}catch(e){}}
 function dropDraft(){try{localStorage.removeItem('smub-draft')}catch(e){}}
 function getDraft(){try{return JSON.parse(localStorage.getItem('smub-draft')||'null')}catch(e){return null}}
 
-function drawHome(){drawQ();const d=getDraft();$('#resume').hidden=!d;$('#discard').hidden=!d;$('#discard').dataset.arm='';$('#discard').textContent='Throw away this unfinished building';if(d)$('#resume').textContent=`Resume building #${d.cur.num||'(no number yet)'} · step ${d.step} of 7`;
+function drawHome(){drawQ();const d=getDraft();$('#resume').hidden=!d;$('#discard').hidden=!d;$('#discard').textContent='Throw away this unfinished building';if(d)$('#resume').textContent=`Resume building #${d.cur.num||'(no number yet)'} · step ${d.step} of ${STEPS.length}`;
  const n=s=>all.filter(b=>b.status===s).length;
  $('#stats').innerHTML=[[all.length,'Logged'],[n('Needs review'),'Need review'],[n('Ready to list')+n('Listed'),'Ready / listed'],[n('Sold'),'Sold']].map(([v,l])=>`<div class="stat"><div class="num">${v}</div><span>${l}</span></div>`).join('')}
-$('#start').onclick=()=>{load(blank());go(1);view('wiz');refresh()};
-$('#discard').onclick=()=>{const b=$('#discard');if(b.dataset.arm!=='1'){b.dataset.arm='1';b.textContent='Tap again to throw it away for good';b.style.color='var(--bad)';return}dropDraft();b.style.color='';drawHome()};
-$('#resume').onclick=async()=>{const d=getDraft();if(!d)return;load(d.cur);if(await localUrls(cur))drawAll();go(d.step);view('wiz')};
+$('#start').onclick=()=>{if(getDraft()){lockUp(()=>view('home'));return}load(blank());go(1);view('wiz');refresh()};
+$('#discard').onclick=()=>{lockUp(()=>view('home'));lockAsk()};
+$('#resume').onclick=async()=>{const d=getDraft();if(!d)return;load(d.cur,true);if(await localUrls(cur))drawAll();go(d.step);view('wiz')};
+// the pop-up: finish and save, or discard after a second question. Nothing behind it can be tapped, and there is no way to close it
+let lockT=0,lockThen=null,lockB=null;
+const lockOff=()=>{clearTimeout(lockT);$('#lockq').hidden=true};
+function lockUp(then){const wiz=!$('#v-wiz').hidden,b=lockB=wiz?cur:(getDraft()||{}).cur;if(!b)return;lockThen=then;const n=b.num?'#'+b.num:'This building';
+ $('#lockq-t').textContent=n+' isn\'t saved yet';$('#lockq-s').textContent=b._id?'You changed this building and the changes aren\'t saved. Save them or discard them before you go on.':'The app holds one unfinished building at a time. Finish and save this one, or discard it, before you go on.';
+ $('#lockq-go').textContent='Finish and save it';$('#lockq-no').hidden=false;$('#lockq-yes').hidden=true;$('#lockq').hidden=false;$('#lockq-go').focus({preventScroll:true})}
+// the old version kept a saved building as unfinished just for being opened: let those go when nothing in them changed
+function dropSame(){if(!$('#v-wiz').hidden||$('#lockq').hidden||!$('#lockq-yes').hidden)return;const d=getDraft(),b=d&&d.cur._id&&all.find(x=>x._id===d.cur._id);if(b&&snap(b)===snap(d.cur)){dropDraft();lockOff();drawHome()}}
+function lockAsk(){const b=lockB,y=$('#lockq-yes');if(!b)return;const n=b.num?'#'+b.num:'this building',c=allPics(b).length;
+ $('#lockq-t').textContent='Are you sure?';$('#lockq-s').textContent=b._id?`This throws away your changes to ${n}. The building stays in Inventory the way it was last saved.`:`This throws away everything you entered for ${n}${c?`, with its ${c} photo${c===1?'':'s'}`:''}. The app can't bring it back.`;
+ $('#lockq-go').textContent='No, keep it';$('#lockq-no').hidden=true;y.hidden=false;
+ // wakes up after a second, so a double tap can't discard
+ y.disabled=true;y.style.opacity=.4;clearTimeout(lockT);lockT=setTimeout(()=>{y.disabled=false;y.style.opacity=''},1000)}
+function leave(then){if($('#v-wiz').hidden){then();return}if(SAVING){msg('Still saving. Give it a moment.');return}
+ collect();if(!unfinished()){dropDraft();then();return}draft();lockUp(then)}
+$('#lockq-no').onclick=lockAsk;
+$('#lockq-yes').onclick=()=>{if($('#lockq-yes').disabled)return;const t=lockThen;dropDraft();lockOff();load(blank());t&&t()};
+// back to the first thing that's missing, or to the Save step when nothing is. Never jumps ahead past a screen not reached yet
+$('#lockq-go').onclick=async()=>{if($('#v-wiz').hidden){const d=getDraft();if(!d){lockOff();return}load(d.cur,true);if(await localUrls(cur))drawAll();go(d.step);view('wiz')}
+ lockOff();if(step===1&&!cur._id){msg(check(1)||'Tap Next to keep going.');return}
+ for(let s=1;s<STEPS.length;s++){const e=check(s);if(e){if(s<=step){go(s);msg(e)}else go(step);return}}
+ go(STEPS.length);msg('Everything is filled in. Tap Save building.')};
 
 
 function blank(){return{num:'',loc:'',style:'',w:'',l:'',paint:'',trim:'',roof:'',cond:'',wall:'',kind:'',numNotFound:false,styleOther:'',spot:'',gps:null,pinUrl:'',lofts:[],shots:{},checkPh:{},others:[],doors:[],wins:[],check:{},photos:[],damage:[],notes:'',status:'Needs review',fixCost:'',price:'',monthly:'',term:'',total:'',havinNotes:''}}
-function load(b){cur=JSON.parse(JSON.stringify(b));['doors','wins','lofts','photos','damage','others'].forEach(k=>cur[k]=cur[k]||[]);cur.shots=cur.shots||{};cur.check=cur.check||{};cur.checkPh=cur.checkPh||{};
+function load(b,picked){PICKED=!!picked;cur=JSON.parse(JSON.stringify(b));['doors','wins','lofts','photos','damage','others'].forEach(k=>cur[k]=cur[k]||[]);cur.shots=cur.shots||{};cur.check=cur.check||{};cur.checkPh=cur.checkPh||{};
  $('#num-hint').textContent='';dupHit=null;$('#f-num').value=cur.num;$('#f-spot').value=cur.spot||'';$('#f-pin').value=cur.pinUrl||'';$('#pin-go').textContent=cur.gps||cur.pinUrl?'Drop pin again':'Drop pin here';showPin();$('#f-style-other').value=cur.styleOther||'';$('#f-style').onchange=()=>{cur.style=$('#f-style').value;$('#other-wrap').hidden=cur.style!=='Other';draft()};$('#f-nf').checked=!!cur.numNotFound;$('#f-nf').disabled=!!cur._id;$('#f-num').disabled=!!cur.numNotFound;$('#f-w').value=cur.w;$('#f-l').value=cur.l;
  $('#f-paint').value=cur.paint;$('#f-trim').value=cur.trim;$('#f-roof').value=cur.roof;colorSync();$('#f-notes').value=cur.notes;
- $('#editing').textContent=cur._id?'Editing #'+cur.num:'';drawAll()}
+ $('#editing').textContent=cur._id?'Editing #'+cur.num:'';drawAll();collect();BASE=snap(cur)}
 function drawAll(){seg($('#f-kind'),KINDS,()=>cur.kind,v=>cur.kind=v);seg($('#f-loc'),LOCS,()=>cur.loc,v=>cur.loc=v);seg($('#f-cond'),CONDS,()=>cur.cond,v=>cur.cond=v);seg($('#f-wall'),WALLS,()=>cur.wall,v=>cur.wall=v);$('#f-style').innerHTML='<option value="">Pick a style</option>'+[...STYLES.filter(x=>x!=='Other')].sort().concat(['Other']).map(x=>`<option${x===cur.style?' selected':''}>${esc(x)}</option>`).join('');$('#other-wrap').hidden=cur.style!=='Other';
- drawLofts();drawSpot();drawSlots();drawOps('doors',DOORS,'Door');drawOps('wins',WINS,'Window');drawFeats();drawChecks();drawOthers();drawDmg();drawThumbs($('#ph'),cur.photos)}
+ drawLofts();drawSpot();drawSlots();drawOps('doors',DOORS,'Door');drawOps('wins',WINS,'Window');drawFeats();drawChecks();drawOthers();drawDmg();drawKeys();drawThumbs($('#ph'),cur.photos)}
 function collect(){Object.assign(cur,{num:$('#f-num').value.trim(),spot:$('#f-spot').value.trim(),styleOther:$('#f-style-other').value.trim(),w:$('#f-w').value,l:$('#f-l').value,
  paint:$('#f-paint').value.trim(),trim:$('#f-trim').value.trim(),roof:$('#f-roof').value.trim(),notes:$('#f-notes').value.trim()})}
 function go(s){step=s;$('#del').hidden=!(s===1&&cur&&cur._id&&ROLE==='manager');if(s===2&&typeof drawSlots==='function')drawSlots();document.querySelectorAll('.step').forEach(el=>el.hidden=+el.dataset.s!==s);
  $('#rail').innerHTML=STEPS.map((n,i)=>`<button type="button" class="${i+1===s?'on':i+1<s?'done':''}" aria-label="Step ${i+1}: ${n}"></button>`).join('');
  [...$('#rail').children].forEach((b,i)=>b.onclick=()=>{collect();if(i+1<step||!check(step))go(i+1)});
- $('#stepno').textContent=`STEP ${s} OF 7 · ${STEPS[s-1].toUpperCase()}`;
- $('#back').textContent=s===1?'Cancel':'Back';$('#next').textContent=s===7?'Save building':s===5&&!cur.damage.length?'No damage · Next':'Next';
- if(s===7)drawSum();msg('');scrollTo({top:0});draft()}
+ $('#stepno').textContent=`STEP ${s} OF ${STEPS.length} · ${STEPS[s-1].toUpperCase()}`;
+ $('#back').textContent=s===1?'Cancel':'Back';$('#next').textContent=s===STEPS.length?'Save building':s===5&&!cur.damage.length?'No damage · Next':'Next';
+ if(s===STEPS.length)drawSum();msg('');scrollTo({top:0});draft()}
 const uploading=()=>[Object.values(cur.shots),Object.values(cur.checkPh),...cur.others.map(o=>o.photos),[...cur.doors,...cur.wins].map(o=>o.photo).filter(Boolean),cur.photos,...cur.damage.map(d=>d.photos)].flat().some(p=>p?.up);
 function check(s){collect();
  if(s===1){const miss=[!cur.num&&'building number',!cur.kind&&'new, used or unknown',!cur.loc&&'location',!(cur.gps||cur.pinUrl)&&'map pin',!cur.shots.spot?.id&&'spot photo',!cur.style&&'style',cur.style==='Other'&&!cur.styleOther&&'what the other building is',(!cur.w||!cur.l)&&'size',!cur.wall&&'walls',!cur.paint&&'paint color',!cur.trim&&'trim color',!cur.roof&&'roof color',!cur.cond&&'condition'].filter(Boolean);
@@ -2769,26 +2814,28 @@ function check(s){collect();
   const np=CHECKS.filter(([k])=>needPh(k)&&!cur.checkPh[k]?.id);if(np.length)return'Take the photo for: '+np.map(c=>c[1]).join(', ')+'.';
   const bo=cur.others.findIndex(o=>!o.note.trim()||!o.photos.some(p=>p.id));if(bo>-1)return`Other issue ${bo+1} needs a description and at least one photo.`}
  if(s===5){const bad=cur.damage.findIndex(d=>!d.photos.some(p=>p.id)||!d.note.trim()||!d.spot);if(bad>-1)return`Damage ${bad+1} needs a type, a note and at least one photo.`}
+ if(s===6&&keyReq(cur)){const m=KEYSH.filter(([k])=>!cur.shots[k]?.id);if(m.length)return'Take '+(m.length===KEYSH.length?'the three key detail photos.':'the photo for: '+m.map(x=>x[1]).join(', ')+'.')}
  return''}
-$('#back').onclick=()=>{collect();if(step===1){draft();view('home')}else go(step-1)};
+$('#back').onclick=()=>{collect();if(step===1)leave(()=>view('home'));else go(step-1)};
 $('#next').onclick=async()=>{collect();
  if(step===1&&!cur._id&&cur.num&&!cur.numNotFound&&!zeroNum(cur.num)){const id=slug(cur.num);
   if(cur.dupOf!==id){const nb=$('#next');nb.disabled=true;nb.textContent='Checking…';let x=null;const loc=localDup(id);
    if(!loc){try{x=await run('exists',{id})}catch(e){x=null}}
-   nb.disabled=false;nb.textContent='Next';
+   nb.disabled=false;nb.textContent='Next';if($('#v-wiz').hidden||!$('#lockq').hidden)return;
    if(loc||x&&x.found){const ex=loc||x.rec||null;showDup(ex,(ex&&ex.createdBy)||(x&&x.by)||'');return}}}
  const e=check(step);if(e){msg(e);return}
- if(step===2){const qs=SHOTS.filter(([k])=>shotOn(k,cur)&&!OPT_SHOTS.includes(k)&&cur.shots[k]?.url);$('#qa-grid').innerHTML=qs.map(([k,n],i)=>`<button type="button" class="qa-i" data-i="${i}"><img src="${esc(cur.shots[k].url)}" alt="${esc(n)}"><span>${esc(n.replace(/^\d+\. /,''))}</span></button>`).join('');
+ if(step===2||step===6&&keyN(cur)){const qs=step===6?KEYSH.filter(([k])=>cur.shots[k]?.url):SHOTS.filter(([k])=>shotOn(k,cur)&&!OPT_SHOTS.includes(k)&&cur.shots[k]?.url);
+  $('#qa-l').innerHTML=(step===6?['Close enough to see the detail','Sharp, not blurry or too dark','Something a buyer would want']:['Whole building in the picture, nothing cut off','Straight and level, not tilted','Sharp, not blurry or too dark','No trash, people or trucks in the way']).map(x=>`<li>${x}</li>`).join('');$('#qa-grid').innerHTML=qs.map(([k,n],i)=>`<button type="button" class="qa-i" data-i="${i}"><img src="${esc(cur.shots[k].url)}" alt="${esc(n)}"><span>${esc(n.replace(/^\d+\. /,''))}</span></button>`).join('');
   $('#qa-grid').querySelectorAll('.qa-i').forEach(b=>b.onclick=()=>openLb(qs.map(([k,n])=>({url:cur.shots[k].url,n:n.replace(/^\d+\. /,'')})),+b.dataset.i));$('#qa').hidden=false;return}
- if(step<7){go(step+1);return}
- for(let s=1;s<=6;s++){const e2=check(s);if(e2){go(s);msg(e2);return}}
+ if(step<STEPS.length){go(step+1);return}
+ for(let s=1;s<STEPS.length;s++){const e2=check(s);if(e2){go(s);msg(e2);return}}
  if(!CODE){view('gate');return}
- $('#next').disabled=true;
+ $('#next').disabled=true;SAVING=true;
  let queued=false;const hasLocal=lids(cur).length>0;
  try{if(hasLocal||!navigator.onLine)throw new Error('offline');lastSaved=await put(cur)}
- catch(err){if(hasLocal||isNet(err)){try{await queueSave(cur);queued=true;lastSaved=null}catch(e2){msg('Could not save on this phone: '+(e2.message||e2));$('#next').disabled=false;return}}
-  else{msg((err&&err.message&&/already logged/.test(err.message))?err.message:'Save failed: '+((err&&err.message)||'check signal and try again.'));$('#next').disabled=false;return}}
- dropDraft();$('#more-b').hidden=queued;
+ catch(err){if(hasLocal||isNet(err)){try{await queueSave(cur);queued=true;lastSaved=null}catch(e2){msg('Could not save on this phone: '+(e2.message||e2));$('#next').disabled=SAVING=false;return}}
+  else{msg((err&&err.message&&/already logged/.test(err.message))?err.message:'Save failed: '+((err&&err.message)||'check signal and try again.'));$('#next').disabled=SAVING=false;return}}
+ SAVING=false;dropDraft();$('#more-b').hidden=queued;
  $('#done-t').textContent=queued?`#${cur.num} saved on this phone`:`#${lastSaved||cur.num} saved`;
  $('#done-s').textContent=queued?`${summary(cur)}. It sends by itself as soon as there's signal, photos first. Keep going.`:`${summary(cur)}. It's waiting on Havin's review.`;view('done')
  $('#next').disabled=false};
@@ -2803,11 +2850,13 @@ document.addEventListener('keydown',e=>{if($('#lb').hidden)return;if(e.key==='Es
 document.addEventListener('click',e=>{const im=e.target.closest('.gal img,.cmp img,#sum img,.thumbs .th img');if(!im||!im.src)return;const box=im.closest('.gal,.cmp,#sum,.thumbs');const ims=[...box.querySelectorAll('img')].filter(x=>x.src);openLb(ims.map(x=>({url:x.src})),ims.indexOf(im))});
 let dupRec=null;
 function showDup(ex,by){$('#dup-s').textContent=`Building #${cur.num} is already in the system${by?', logged by '+by:''}. Compare them:`;$('#dup-a').innerHTML=ex?cmpCard(ex):'';$('#dup-b').innerHTML=cmpCard({...cur,createdBy:WHO});dupRec=ex;$('#dup').hidden=false}
-$('#dup-open').onclick=async()=>{$('#dup').hidden=true;await refresh();const ex=(dupRec&&all.find(b=>sameId(b,slug(dupRec._id||dupRec.num))))||dupRec;if(ex){load(ex);go(1);msg('This is the building that was already logged. Update anything that changed.')}};
+$('#dup-open').onclick=async()=>{$('#dup').hidden=true;await refresh();const ex=(dupRec&&all.find(b=>sameId(b,slug(dupRec._id||dupRec.num))))||dupRec;if(!ex)return;
+ const open=()=>{load(ex);go(1);view('wiz');msg('This is the building that was already logged. Update anything that changed.')};
+ collect();if(snap(cur,true)===snap(blank(),true))open();else leave(open)};
 $('#dup-go').onclick=()=>{$('#dup').hidden=true;cur.dupOf=slug(cur.num);numCheck();draft();if(!check(1))go(2);else msg('')};
 $('#dup-fix').onclick=()=>{$('#dup').hidden=true;cur.dupOf='';$('#f-num').focus();$('#f-num').select()};
 $('#qa-no').onclick=()=>{$('#qa').hidden=true;msg('Tap any photo to retake it, then tap Next.')};
-$('#qa-yes').onclick=()=>{$('#qa').hidden=true;cur.photosOk=true;go(3)};
+$('#qa-yes').onclick=()=>{$('#qa').hidden=true;if(step===2)cur.photosOk=true;go(step+1)};
 $('#next-b').onclick=()=>{load(blank());go(1);view('wiz');refresh();setTimeout(()=>$('#f-num').focus(),50)};
 $('#more-b').onclick=()=>{const b=all.find(x=>sameId(x,slug(lastSaved)));if(b){load(b);go(1);view('wiz')}};
 $('#home-b').onclick=()=>view('home');
@@ -2856,7 +2905,7 @@ async function flush(){if(flushing||!CODE)return;flushing=true;try{
  for(const it of (await idbAll('ob')).sort((a,b)=>a.t-b.t)){if(it.err||!navigator.onLine)continue;const rec=swapIds(it.rec,m);if(lids(rec).length)continue;
   try{await run('save',{rec,who:it.who,oldId:''});await idbDel('ob',it.qid);for(const l of lids(it.rec)){try{await idbDel('ph',l)}catch(e){}}}
   catch(e){if(isNet(e))break;it.err=String(e&&e.message||e);await idbPut('ob',it)}}
- const qs=await idbAll('ob');const old=(await idbAll('ph')).filter(p=>p.rid&&Date.now()-p.t>7*864e5);for(const p of old){const used=qs.some(q=>lids(q.rec).includes(p.lid))||(cur&&lids(cur).includes(p.lid));if(!used)await idbDel('ph',p.lid)}
+ const qs=await idbAll('ob'),dl=lids(getDraft()||{});const old=(await idbAll('ph')).filter(p=>p.rid&&Date.now()-p.t>7*864e5);for(const p of old){const used=dl.includes(p.lid)||qs.some(q=>lids(q.rec).includes(p.lid))||(cur&&lids(cur).includes(p.lid));if(!used)await idbDel('ph',p.lid)}
  }catch(e){}finally{flushing=false;await drawQ();if(navigator.onLine&&$('#v-wiz').hidden)refresh()}}
 async function drawQ(){try{QUEUE=await idbAll('ob');PENDPH=(await idbAll('ph')).filter(p=>!p.rid).length}catch(e){QUEUE=[];PENDPH=0}
  const el=$('#qbar');if(!el)return;const wait=QUEUE.filter(q=>!q.err),bad=QUEUE.filter(q=>q.err);
@@ -2864,7 +2913,7 @@ async function drawQ(){try{QUEUE=await idbAll('ob');PENDPH=(await idbAll('ph')).
  if(wait.length||PENDPH)h+=`<div class="qb"><b>${wait.length} building${wait.length===1?'':'s'}${PENDPH?' · '+PENDPH+' photo'+(PENDPH===1?'':'s'):''} waiting to send</b><button type="button" class="btn sm" id="q-send">Send now</button></div>`;
  h+=bad.map(q=>`<div class="qb bad"><span><b>#${esc(q.rec.num)} didn't save:</b> ${esc(q.err)}</span><button type="button" class="btn sm" data-q="${esc(q.qid)}">Open it</button></div>`).join('');
  el.innerHTML=h;const sb=$('#q-send');if(sb)sb.onclick=()=>{if(!navigator.onLine){msg('Still no signal. It will send by itself when signal comes back.');return}flush()};
- el.querySelectorAll('[data-q]').forEach(b=>b.onclick=async()=>{const q=QUEUE.find(x=>x.qid===b.dataset.q);if(!q)return;await idbDel('ob',q.qid);const rec=swapIds(q.rec,await phMap());load(rec);await localUrls(cur);drawAll();go(1);view('wiz');msg(q.err);drawQ()})}
+ el.querySelectorAll('[data-q]').forEach(b=>b.onclick=async()=>{const q=QUEUE.find(x=>x.qid===b.dataset.q);if(!q)return;const rec=swapIds(q.rec,await phMap());load(rec,true);await localUrls(cur);drawAll();go(1);view('wiz');msg(q.err);await idbDel('ob',q.qid);drawQ()})}
 async function queueSave(b){const o=clean(b,true);if(b._id)o._id=b._id;['createdAt','createdBy'].forEach(k=>{if(b[k])o[k]=b[k]});
  walkPh(o,p=>{delete p.url});
  const it={qid:'Q'+Date.now().toString(36)+Math.random().toString(36).slice(2,5),rec:o,who:WHO,t:Date.now()};await idbPut('ob',it);await drawQ();setTimeout(flush,50);return it}
@@ -2910,6 +2959,13 @@ function drawSlots(){const el=$('#slots');
   const old=cur.shots[k],p={up:true,url:URL.createObjectURL(f)};cur.shots[k]=p;drawSlots();
   try{const r=await upOne(f);if(cur.shots[k]===p)cur.shots[k]=r}catch(e){if(cur.shots[k]===p){if(old)cur.shots[k]=old;else delete cur.shots[k]}msg('A photo failed to upload. Check signal and try again.')}
   drawSlots();draft()})}
+function drawKeys(){const el=$('#keyslots');
+ $('#key-hint').textContent=(keyReq(cur)?'Take three close-ups of what makes this building worth buying.':'Optional on this building, because it was logged before this screen was added. Three close-ups of what makes it worth buying.')+' Get close, so a buyer can see it.';
+ el.innerHTML=KEYSH.map(([k,n,h])=>{const p=cur.shots[k];return`<label class="slot ${p?'done':''} ${p?.up?'up':''}" style="aspect-ratio:${p?'4/3':'auto'};min-height:110px">${p?`<img src="${esc(p.url)}" alt=""><span>${esc(n)} ✓ tap to retake</span>`:`+ ${esc(n)}<small>${esc(h)}</small>`}<input type="file" accept="image/${"*"}" capture="environment" data-k="${k}"></label>`}).join('');
+ el.querySelectorAll('input').forEach(i=>i.onchange=async()=>{const f=i.files[0],k=i.dataset.k,c=cur;i.value='';if(!f)return;
+  const old=c.shots[k],p={up:true,url:URL.createObjectURL(f)};c.shots[k]=p;drawKeys();
+  try{const r=await upOne(f);if(c.shots[k]===p)c.shots[k]=r}catch(e){if(c.shots[k]===p){if(old)c.shots[k]=old;else delete c.shots[k]}msg('A photo failed to upload. Check signal and try again.')}
+  drawKeys();draft()})}
 function drawThumbs(el,arr){el.innerHTML=arr.map(p=>`<div class="th ${p.up?'up':''}"><img src="${esc(p.url)}" alt=""><button type="button" class="x" aria-label="Remove photo">×</button></div>`).join('');
  [...el.children].forEach((t,i)=>t.querySelector('.x').onclick=()=>{arr.splice(i,1);drawThumbs(el,arr);draft()})}
 async function addPhotos(input,arr,el){const files=[...input.files];input.value='';
@@ -3029,12 +3085,12 @@ function cmpCard(b){const ph=cover(b)||b.shots?.spot;const rows=[['Type',b.kind]
  return (ph?`<img src="${esc(ph.url)}" alt="">`:'<img alt="">')+`<dl>${rows.map(([k,v])=>`<dt>${esc(k)}</dt><dd>${esc(v||'—')}</dd>`).join('')}</dl>`}
 function summary(b){return[b.kind,b.w&&b.l?`${b.w}×${b.l}`:'',styleName(b),b.wall,(b.lofts||[]).length?(b.lofts.length===1?'loft':b.lofts.length+' lofts')+' ('+b.lofts.map(l=>l.ft+' ft').join(', ')+')':'',[b.paint,b.trim,b.roof].filter(Boolean).length?`${b.paint||'?'} / ${b.trim||'?'} trim / ${b.roof||'?'} roof`:''].filter(Boolean).join(' · ')}
 function drawSum(){const b=cur,rows=[['Building','#'+b.num],['Where',b.loc],['Map pin',pinLink(b)?'saved':'missing'],['Spot notes',b.spot||'—'],['Building',summary(b)],['Condition',b.cond],['Doors',opSum(b.doors)||'none'],['Windows',opSum(b.wins)||'none'],['Electrical',featText('elec',b)||'—'],['Insulation',featText('insul',b)||'—'],
- ['Checklist',issues(b).join(' · ')||'no problems'],['Other issues',(b.others||[]).map(o=>o.note).join(' | ')||'none'],['Damage',b.damage.map(d=>d.spot+': '+d.note).join(' | ')||'none'],['Photos',allPics(b).length+' total'],['Notes',b.notes||'—']];
- $('#sum').innerHTML=(cover(b)?`<img class="cov" src="${esc(cover(b).url)}" alt="">`:'')+`<dl class="sum">${rows.map(([k,v])=>`<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join('')}</dl>`}
+ ['Checklist',issues(b).join(' · ')||'no problems'],['Other issues',(b.others||[]).map(o=>o.note).join(' | ')||'none'],['Damage',b.damage.map(d=>d.spot+': '+d.note).join(' | ')||'none'],['Key details',keyN(b)?keyN(b)+' of '+KEYSH.length+' photos':'—'],['Photos',allPics(b).length+' total'],['Notes',b.notes||'—']];
+ $('#sum').innerHTML=(cover(b)?`<img class="cov" src="${esc(cover(b).url)}" alt="">`:'')+`<dl class="sum">${rows.map(([k,v])=>`<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join('')}</dl>`+(keyN(b)?`<div class="mgrid">${KEYSH.filter(([k])=>b.shots?.[k]?.url).map(([k,n])=>`<img src="${esc(b.shots[k].url)}" alt="${n}">`).join('')}</div>`:'')}
 
 const clean=(b,keepLocal)=>{const ph=p=>p&&(p.id||keepLocal&&!p.up)?{id:p.id,url:p.url}:null,keep=a=>(a||[]).map(ph).filter(Boolean);
  const o={...b};delete o._id;if(keepLocal&&b._id)o._id=b._id;
- o.shots={};[...SHOTS.map(x=>x[0]),'spot'].forEach(k=>{const p=ph(b.shots?.[k]);if(p?.id)o.shots[k]=p});o.checkPh={};Object.keys(b.checkPh||{}).forEach(k=>{const p=ph(b.checkPh[k]);if(p?.id&&needPh(k,b))o.checkPh[k]=p});o.others=(b.others||[]).map(x=>({note:x.note||'',photos:(x.photos||[]).filter(p=>p.id).map(p=>({id:p.id,url:p.url}))}));o.gps=b.gps||null;o.pinUrl=b.pinUrl||'';o.photos=keep(b.photos);
+ o.shots={};[...SHOTS.concat(KEYSH).map(x=>x[0]),'spot'].forEach(k=>{const p=ph(b.shots?.[k]);if(p?.id)o.shots[k]=p});o.checkPh={};Object.keys(b.checkPh||{}).forEach(k=>{const p=ph(b.checkPh[k]);if(p?.id&&needPh(k,b))o.checkPh[k]=p});o.others=(b.others||[]).map(x=>({note:x.note||'',photos:(x.photos||[]).filter(p=>p.id).map(p=>({id:p.id,url:p.url}))}));o.gps=b.gps||null;o.pinUrl=b.pinUrl||'';o.photos=keep(b.photos);
  const op=a=>(a||[]).map(x=>({photo:x.photo?.id?{id:x.photo.id,url:x.photo.url}:null,opt:x.opt||'',txt:x.txt||'',size:x.size||'',cond:x.cond||'',...(x.conds?{conds:x.conds,dmg:x.dmg||''}:{})}));o.doors=op(b.doors);o.wins=op(b.wins);
  o.lofts=(b.lofts||[]).map(l=>({ft:l.ft||''}));o.check={...(b.check||{})};
  o.damage=(b.damage||[]).map(d=>({spot:d.spot||'',note:d.note||'',photos:(d.photos||[]).filter(p=>p.id).map(p=>({id:p.id,url:p.url}))}));return o};
@@ -3054,7 +3110,7 @@ function drawReview(){const f=$('#rv-st').value,rows=all.filter(b=>!f||b.status=
  $('#rv').innerHTML=rows.length?rows.map(b=>`<div class="card" data-id="${esc(b._id)}"><div class="rv"><div>
   <h2 class="num" style="margin:0;font-size:34px;color:var(--y)">#${esc(b.num)}</h2>${b.dupOf||b.possibleDup?`<div class="pill r" style="display:inline-block;margin:4px 6px 4px 0">Possible duplicate of #${esc(b.dupOf||b.possibleDup)}</div>`:''}${b.numNotFound?'<div class="pill r" style="display:inline-block;margin:4px 0">Number not found</div>':''}<div class="sub">${esc(summary(b))}<br>${esc(b.loc||'')} · ${esc(b.spot||'')}${pinLink(b)?` · <a href="${esc(pinLink(b))}" style="color:var(--y)">Map</a>`:''}<br>${esc(b.cond||'')} condition · keys in building and screwed to the wall: ${esc(b.check?.keys||'?')} · price sheet in building: ${esc(b.check?.pricesheet||'?')}</div>
   <div class="gal" style="margin-top:10px">${allPics(b).map(p=>`<img src="${esc(p.url)}" alt="" loading="lazy">`).join('')}</div>
-  <p style="font-size:14px;margin:10px 0 0"><b>Other issues:</b> ${esc((b.others||[]).map(o=>o.note).join(' · ')||'none')}<br><b>Checklist:</b> ${issues(b).length?`<span style="color:var(--bad)">${esc(issues(b).join(' · '))}</span>`:(Object.keys(b.check||{}).length?'no problems flagged':'not filled in')}<br><b>Doors:</b> ${esc(opSum(b.doors)||'none')}<br><b>Windows:</b> ${esc(opSum(b.wins)||'none')}<br><b>Electrical:</b> ${esc(featText('elec',b)||'not filled in')}<br><b>Insulation:</b> ${esc(featText('insul',b)||'not filled in')}</p>
+  <p style="font-size:14px;margin:10px 0 0"><b>Other issues:</b> ${esc((b.others||[]).map(o=>o.note).join(' · ')||'none')}<br><b>Checklist:</b> ${issues(b).length?`<span style="color:var(--bad)">${esc(issues(b).join(' · '))}</span>`:(Object.keys(b.check||{}).length?'no problems flagged':'not filled in')}<br><b>Doors:</b> ${esc(opSum(b.doors)||'none')}<br><b>Windows:</b> ${esc(opSum(b.wins)||'none')}<br><b>Electrical:</b> ${esc(featText('elec',b)||'not filled in')}<br><b>Insulation:</b> ${esc(featText('insul',b)||'not filled in')}<br><b>Key details:</b> ${keyN(b)?keyN(b)+' of '+KEYSH.length+' photos':'not taken'}</p>
   <ul class="fx">${(b.damage||[]).map(d=>`<li><b>${esc(d.spot||'Damage')}:</b> ${esc(d.note||'(no note)')}</li>`).join('')||'<li>No damage logged</li>'}</ul>
   ${b.notes?`<p style="font-size:14px">${esc(b.notes)}</p>`:''}</div>
   <div>${b.numNotFound||b.dupOf?'<label style="margin-top:0">Real building number <small>— once you sort it out</small></label><input type="text" class="rn">':''}<label${b.numNotFound?'':' style="margin-top:0"'}>Decision</label><select class="st">${STATUSES.map(s=>`<option ${s===b.status?'selected':''}>${esc(s)}</option>`).join('')}</select>
@@ -3108,7 +3164,7 @@ function lists(){const vals=k=>[...new Set(all.map(b=>b[k]).filter(Boolean))].so
  $('#dl-style').innerHTML=[...new Set(['Lofted barn','Side lofted barn','Utility','Side utility','Garage','Lofted garage','Cabin','Barn',...vals('style')])].map(v=>`<option value="${esc(v)}">`).join('');
  $('#dl-color').innerHTML=['Unsure',...[...new Set([...vals('paint'),...vals('trim')])].filter(v=>v!=='Unsure')].map(v=>`<option value="${esc(v)}">`).join('');
  $('#dl-roof').innerHTML=vals('roof').map(v=>`<option value="${esc(v)}">`).join('')}
-function redraw(){lists();if(!$('#v-home').hidden)drawHome();if(!$('#v-list').hidden)drawList();if(!$('#v-tags').hidden)drawTags()}
+function redraw(){lists();dropSame();if(!$('#v-home').hidden)drawHome();if(!$('#v-list').hidden)drawList();if(!$('#v-tags').hidden)drawTags()}
 load(blank());go(1);
 if(window.__T)window.__T={go,drawAll,get cur(){return cur},get all(){return all}};
 

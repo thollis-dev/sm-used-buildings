@@ -290,7 +290,7 @@ textarea{min-height:90px;resize:vertical}
   <p class="hint" id="dup-s" style="margin:6px 0 10px"></p>
   <div class="cmp"><div><b>Already logged</b><div id="dup-a"></div></div><div><b>This one</b><div id="dup-b"></div></div></div>
   <div class="macts" style="grid-template-columns:1fr;margin-top:12px"><button class="go yes" id="dup-open">Open the logged one</button><button class="btn" id="dup-go" style="min-height:52px">It's a different building · save as a duplicate</button><button class="btn" id="dup-fix" style="background:transparent">Fix the number</button></div>
-  <p class="hint" style="margin:10px 0 0">Saving as a duplicate adds -D2 to the number (then -D3, and so on) and flags both buildings for Havin to compare.</p>
+  <p class="hint" id="dup-n" style="margin:10px 0 0">Saving as a duplicate adds -D2 to the number (then -D3, and so on) and flags both buildings for Havin to compare.</p>
  </div>
 </div>
 <style>.cmp{display:grid;grid-template-columns:1fr 1fr;gap:10px}.cmp>div{background:#0f1113;border:1px solid var(--line);border-radius:4px;padding:8px;font-size:14px}.cmp img{width:100%;aspect-ratio:4/3;object-fit:cover;border-radius:2px;margin:6px 0;background:var(--p3)}.cmp dl{margin:0;display:grid;grid-template-columns:auto 1fr;gap:2px 8px}.cmp dt{color:var(--mute)}.cmp dd{margin:0}</style>
@@ -2676,7 +2676,8 @@ const OPT_SHOTS=['sheet'];
 const KEYSH=[['key1','Key detail 1','like the door hardware or a window'],['key2','Key detail 2','like the loft, a ramp or a workbench'],['key3','Key detail 3','anything else a buyer would love']];
 const keyN=b=>KEYSH.filter(([k])=>b.shots?.[k]?.id).length;
 // buildings saved before this screen existed can still be edited without going back to the lot
-const keyReq=b=>!b._id||KEYSH.some(([k])=>b.shots?.[k]);
+const KEYS_REQUIRED=true;
+const keyReq=b=>KEYS_REQUIRED&&(!b._id||KEYSH.some(([k])=>b.shots?.[k]));
 
 const CHECKS=[['knobs','Doorknobs working','No'],['keys','Keys in building and screwed to the wall','No','Yes'],['latches','Slide latches working','No'],['paintok','Paint in good condition','No'],['needpaint','Needs painted','Yes'],['trim','Metal trim bent or missing','Yes'],['roof','Roof bent or missing','Yes'],['graffiti','Customer graffiti','Yes'],['trash','Trash, blocks, materials, etc. need removed','Yes'],['misc','Leftover screws, shelving or attachments','Yes'],['pricesheet','Price sheet / QR tag in building','','Yes']];
 const DOORS=['6×6','3 ft short','3 ft tall','9 light','6 panel','Roll-up','Other'],WINS=['2×3','3×3','Other'],WALLS=['Standard wall','Tall wall'];
@@ -2721,7 +2722,7 @@ const issues=b=>CHECKS.filter(([k,,bad])=>bad&&b.check?.[k]===bad).map(c=>c[1]);
 const opSum=a=>(a||[]).map(o=>`${o.size||'?'}${o.cond&&o.cond!=='Good'?' ('+o.cond.toLowerCase()+')':''}`).join(', ');
 const cover=b=>b.shots?.front||b.photos?.[0];
 const allPics=b=>[...SHOTS.concat(KEYSH).map(([k])=>b.shots?.[k]).filter(Boolean),b.shots?.spot,...Object.values(b.checkPh||{})].filter(Boolean).concat([...[...(b.doors||[]),...(b.wins||[])].map(o=>o.photo).filter(Boolean),...(b.photos||[]),...(b.damage||[]).flatMap(d=>d.photos||[]),...(b.others||[]).flatMap(o=>o.photos||[])]);
-const missing=b=>[...SHOTS.filter(([k])=>shotOn(k,b)&&!OPT_SHOTS.includes(k)&&!b.shots?.[k]?.id&&!(k==='tag'&&b.numNotFound)).map(s=>s[1].replace(/^\d+\. /,'')),...((b.doors||[]).some(o=>o.photo?.id)?[]:['a door']),...(keyN(b)<KEYSH.length?['key details']:[])];
+const missing=b=>[...SHOTS.filter(([k])=>shotOn(k,b)&&!OPT_SHOTS.includes(k)&&!b.shots?.[k]?.id&&!(k==='tag'&&b.numNotFound)).map(s=>s[1].replace(/^\d+\. /,'')),...((b.doors||[]).some(o=>o.photo?.id)?[]:['a door']),...(KEYS_REQUIRED&&keyN(b)<KEYSH.length?['key details']:[])];
 const noUpload=()=>{};
 const EXEC='https:'+SL+'script.google.com/macros/s/AKfycbzIOxy4IlcqgSHG7IM3ybvonEws4ie7gL5Ye3MnKPOFIC8SCjwO7gFnNYYdci5dKDPg8g/exec';
 const gsr=(req)=>new Promise((res,rej)=>{if(!window.google?.script?.run){rej(new Error('offline'));return}google.script.run.withSuccessHandler(r=>res(r)).withFailureHandler(e=>rej(e)).api(req)});
@@ -2789,7 +2790,7 @@ $('#lockq-go').onclick=async()=>{if($('#v-wiz').hidden){const d=getDraft();if(!d
 
 
 function blank(){return{num:'',loc:'',style:'',w:'',l:'',paint:'',trim:'',roof:'',cond:'',wall:'',kind:'',numNotFound:false,styleOther:'',spot:'',gps:null,pinUrl:'',lofts:[],shots:{},checkPh:{},others:[],doors:[],wins:[],check:{},photos:[],damage:[],notes:'',status:'Needs review',fixCost:'',price:'',monthly:'',term:'',total:'',havinNotes:''}}
-function load(b,picked){PICKED=!!picked;cur=JSON.parse(JSON.stringify(b));['doors','wins','lofts','photos','damage','others'].forEach(k=>cur[k]=cur[k]||[]);cur.shots=cur.shots||{};cur.check=cur.check||{};cur.checkPh=cur.checkPh||{};
+function load(b,picked){PICKED=!!picked;NEAROK=picked?slug(b.num):'';cur=JSON.parse(JSON.stringify(b));['doors','wins','lofts','photos','damage','others'].forEach(k=>cur[k]=cur[k]||[]);cur.shots=cur.shots||{};cur.check=cur.check||{};cur.checkPh=cur.checkPh||{};
  $('#num-hint').textContent='';dupHit=null;$('#f-num').value=cur.num;$('#f-spot').value=cur.spot||'';$('#f-pin').value=cur.pinUrl||'';$('#pin-go').textContent=cur.gps||cur.pinUrl?'Drop pin again':'Drop pin here';showPin();$('#f-style-other').value=cur.styleOther||'';$('#f-style').onchange=()=>{cur.style=$('#f-style').value;$('#other-wrap').hidden=cur.style!=='Other';draft()};$('#f-nf').checked=!!cur.numNotFound;$('#f-nf').disabled=!!cur._id;$('#f-num').disabled=!!cur.numNotFound;$('#f-w').value=cur.w;$('#f-l').value=cur.l;
  $('#f-paint').value=cur.paint;$('#f-trim').value=cur.trim;$('#f-roof').value=cur.roof;colorSync();$('#f-notes').value=cur.notes;
  $('#editing').textContent=cur._id?'Editing #'+cur.num:'';drawAll();collect();BASE=snap(cur)}
@@ -2827,7 +2828,8 @@ $('#next').onclick=async()=>{collect();
   if(cur.dupOf!==id){const nb=$('#next');nb.disabled=true;nb.textContent='Checking…';let x=null;const loc=localDup(id);
    if(!loc){try{x=await run('exists',{id})}catch(e){x=null}}
    nb.disabled=false;nb.textContent='Next';if($('#v-wiz').hidden||!$('#lockq').hidden)return;
-   if(loc||x&&x.found){const ex=loc||x.rec||null;showDup(ex,(ex&&ex.createdBy)||(x&&x.by)||'');return}}}
+   if(loc||x&&x.found){const ex=loc||x.rec||null;showDup(ex,(ex&&ex.createdBy)||(x&&x.by)||'');return}}
+  const near=cur.dupOf!==id&&nearDup(cur.num);if(near){showDup(near,near.createdBy,true);return}}
  const e=check(step);if(e){msg(e);return}
  if(step===2||step===6&&keyN(cur)){const qs=step===6?KEYSH.filter(([k])=>cur.shots[k]?.url):SHOTS.filter(([k])=>shotOn(k,cur)&&!OPT_SHOTS.includes(k)&&cur.shots[k]?.url);
   $('#qa-l').innerHTML=(step===6?['Close enough to see the detail','Sharp, not blurry or too dark','Something a buyer would want']:['Whole building in the picture, nothing cut off','Straight and level, not tilted','Sharp, not blurry or too dark','No trash, people or trucks in the way']).map(x=>`<li>${x}</li>`).join('');$('#qa-grid').innerHTML=qs.map(([k,n],i)=>`<button type="button" class="qa-i" data-i="${i}"><img src="${esc(cur.shots[k].url)}" alt="${esc(n)}"><span>${esc(n.replace(/^\d+\. /,''))}</span></button>`).join('');
@@ -2836,9 +2838,9 @@ $('#next').onclick=async()=>{collect();
  for(let s=1;s<STEPS.length;s++){const e2=check(s);if(e2){go(s);msg(e2);return}}
  if(!CODE){view('gate');return}
  $('#next').disabled=true;SAVING=true;
- let queued=false;const hasLocal=lids(cur).length>0;
+ await swapCur();let queued=false;const hasLocal=lids(cur).length>0;
  try{if(hasLocal||!navigator.onLine)throw new Error('offline');lastSaved=await put(cur)}
- catch(err){if(hasLocal||isNet(err)){try{await queueSave(cur);queued=true;lastSaved=null}catch(e2){msg('Could not save on this phone: '+(e2.message||e2));$('#next').disabled=SAVING=false;return}}
+ catch(err){if(hasLocal||isNet(err)){try{await queueSave(cur,!hasLocal&&!/^offline$/.test(err&&err.message));queued=true;lastSaved=null}catch(e2){msg('Could not save on this phone: '+(e2.message||e2));$('#next').disabled=SAVING=false;return}}
   else{msg((err&&err.message&&/already logged/.test(err.message))?err.message:'Save failed: '+((err&&err.message)||'check signal and try again.'));$('#next').disabled=SAVING=false;return}}
  SAVING=false;dropDraft();$('#more-b').hidden=queued;
  $('#done-t').textContent=queued?`#${cur.num} saved on this phone`:`#${lastSaved||cur.num} saved`;
@@ -2853,12 +2855,12 @@ $('#lb-img').onclick=()=>{$('#lb').hidden=true};
 (()=>{let x0=null;$('#lb').addEventListener('touchstart',e=>{x0=e.touches[0].clientX},{passive:true});$('#lb').addEventListener('touchend',e=>{if(x0==null)return;const dx=e.changedTouches[0].clientX-x0;x0=null;if(Math.abs(dx)>50)lbMove(dx<0?1:-1)},{passive:true})})();
 document.addEventListener('keydown',e=>{if($('#lb').hidden)return;if(e.key==='Escape')$('#lb').hidden=true;if(e.key==='ArrowLeft')lbMove(-1);if(e.key==='ArrowRight')lbMove(1)});
 document.addEventListener('click',e=>{const im=e.target.closest('.gal img,.cmp img,#sum img,.thumbs .th img');if(!im||!im.src)return;const box=im.closest('.gal,.cmp,#sum,.thumbs');const ims=[...box.querySelectorAll('img')].filter(x=>x.src);openLb(ims.map(x=>({url:x.src})),ims.indexOf(im))});
-let dupRec=null;
-function showDup(ex,by){$('#dup-s').textContent=`Building #${cur.num} is already in the system${by?', logged by '+by:''}. Compare them:`;$('#dup-a').innerHTML=ex?cmpCard(ex):'';$('#dup-b').innerHTML=cmpCard({...cur,createdBy:WHO});dupRec=ex;$('#dup').hidden=false}
+let dupRec=null,dupNear=false;
+function showDup(ex,by,near){dupNear=!!near;$('#dup-s').textContent=near?`#${cur.num} looks like #${ex.num}${by?', logged by '+by:''}. Compare them:`:`Building #${cur.num} is already in the system${by?', logged by '+by:''}. Compare them:`;$('#dup-go').textContent=near?"It's a different building · keep going":"It's a different building · save as a duplicate";$('#dup-n').hidden=!!near;$('#dup-a').innerHTML=ex?cmpCard(ex):'';$('#dup-b').innerHTML=cmpCard({...cur,createdBy:WHO});dupRec=ex;$('#dup').hidden=false}
 $('#dup-open').onclick=async()=>{$('#dup').hidden=true;await refresh();const ex=(dupRec&&all.find(b=>sameId(b,slug(dupRec._id||dupRec.num))))||dupRec;if(!ex)return;
  const open=()=>{load(ex);go(1);view('wiz');msg('This is the building that was already logged. Update anything that changed.')};
  collect();if(snap(cur,true)===snap(blank(),true))open();else leave(open)};
-$('#dup-go').onclick=()=>{$('#dup').hidden=true;cur.dupOf=slug(cur.num);numCheck();draft();if(!check(1))go(2);else msg('')};
+$('#dup-go').onclick=()=>{$('#dup').hidden=true;if(dupNear)NEAROK=slug(cur.num);else cur.dupOf=slug(cur.num);numCheck();draft();if(!check(1))go(2);else msg('')};
 $('#dup-fix').onclick=()=>{$('#dup').hidden=true;cur.dupOf='';$('#f-num').focus();$('#f-num').select()};
 $('#qa-no').onclick=()=>{$('#qa').hidden=true;msg('Tap any photo to retake it, then tap Next.')};
 $('#qa-yes').onclick=()=>{$('#qa').hidden=true;if(step===2)cur.photosOk=true;go(step+1)};
@@ -2903,15 +2905,24 @@ async function upOne(f){const s=await shrink(f),name=(slug(cur?.num)||'new')+'-'
  try{const lid='L:'+Date.now().toString(36)+Math.random().toString(36).slice(2,7);await idbPut('ph',{lid,blob:s,mime,name,t:Date.now()});setTimeout(flush,50);return{id:lid,url:URL.createObjectURL(s)}}
  catch(e){const r=await run('photo',{b64:await b64(s),mime,name});return{id:r.photo.id,url:r.photo.url}}}
 async function localUrls(o){const ps=[];walkPh(o,p=>ps.push(p));for(const p of ps){try{const x=await idbGet('ph',p.id);if(x&&x.blob)p.url=URL.createObjectURL(x.blob);else if(x&&x.rurl){p.url=x.rurl}}catch(e){}}return ps.length}
-async function flush(){if(flushing||!CODE)return;flushing=true;try{
+// ask the phone to send what's left once there is signal, even with the app closed (sw.js does it). Phones without this send when the app is open
+const later=()=>{try{navigator.serviceWorker?.ready.then(r=>r.sync&&r.sync.register('smub-send')).catch(()=>{})}catch(e){}};
+const flush=()=>navigator.locks?navigator.locks.request('smub-send',{ifAvailable:true},l=>l?flush1():null).catch(()=>{}):flush1();
+const pending=async()=>(await idbAll('ph')).some(p=>!p.rid)||(await idbAll('ob')).some(q=>!q.err);
+// photos that were sent while this building was open: use their real addresses
+async function swapCur(){try{const m=await phMap();if(cur)walkPh(cur,o=>{const x=m[o.id];if(x){o.id=x.id;o.url=x.url}})}catch(e){}}
+// an answer lost on the way back must not log a building twice: look for this building's own photo first
+const landed=async rec=>{const id=rec.shots?.spot?.id||rec.shots?.front?.id;if(!id)return false;const r=await run('list');return r.items.some(b=>b.shots?.spot?.id===id||b.shots?.front?.id===id)};
+async function flush1(){if(flushing||!CODE)return;flushing=true;try{
  const phs=(await idbAll('ph')).filter(p=>!p.rid).sort((a,b)=>a.t-b.t);
  for(const p of phs){if(!navigator.onLine)break;try{const r=await run('photo',{b64:await b64(p.blob),mime:p.mime,name:p.name});p.rid=r.photo.id;p.rurl=r.photo.url;await idbPut('ph',p);
    if(cur)walkPh(cur,o=>{if(o.id===p.lid){o.id=p.rid;o.url=p.rurl}});if(!$('#v-wiz').hidden)draft()}catch(e){if(isNet(e))break}}
  const m=await phMap();
  for(const it of (await idbAll('ob')).sort((a,b)=>a.t-b.t)){if(it.err||!navigator.onLine)continue;const rec=swapIds(it.rec,m);if(lids(rec).length)continue;
-  try{await run('save',{rec,who:it.who,oldId:''});await idbDel('ob',it.qid);for(const l of lids(it.rec)){try{await idbDel('ph',l)}catch(e){}}}
+  try{const again=it.tried&&!rec._id;it.tried=1;await idbPut('ob',it);if(!(again&&await landed(rec)))await run('save',{rec,who:it.who,oldId:''});await idbDel('ob',it.qid);for(const l of lids(it.rec)){try{await idbDel('ph',l)}catch(e){}}}
   catch(e){if(isNet(e))break;it.err=String(e&&e.message||e);await idbPut('ob',it)}}
  const qs=await idbAll('ob'),dl=lids(getDraft()||{});const old=(await idbAll('ph')).filter(p=>p.rid&&Date.now()-p.t>7*864e5);for(const p of old){const used=dl.includes(p.lid)||qs.some(q=>lids(q.rec).includes(p.lid))||(cur&&lids(cur).includes(p.lid));if(!used)await idbDel('ph',p.lid)}
+ if(await pending())later();
  }catch(e){}finally{flushing=false;await drawQ();if(navigator.onLine&&$('#v-wiz').hidden)refresh()}}
 async function drawQ(){try{QUEUE=await idbAll('ob');PENDPH=(await idbAll('ph')).filter(p=>!p.rid).length}catch(e){QUEUE=[];PENDPH=0}
  const el=$('#qbar');if(!el)return;const wait=QUEUE.filter(q=>!q.err),bad=QUEUE.filter(q=>q.err);
@@ -2920,11 +2931,12 @@ async function drawQ(){try{QUEUE=await idbAll('ob');PENDPH=(await idbAll('ph')).
  h+=bad.map(q=>`<div class="qb bad"><span><b>#${esc(q.rec.num)} didn't save:</b> ${esc(q.err)}</span><button type="button" class="btn sm" data-q="${esc(q.qid)}">Open it</button></div>`).join('');
  el.innerHTML=h;const sb=$('#q-send');if(sb)sb.onclick=()=>{if(!navigator.onLine){msg('Still no signal. It will send by itself when signal comes back.');return}flush()};
  el.querySelectorAll('[data-q]').forEach(b=>b.onclick=async()=>{const q=QUEUE.find(x=>x.qid===b.dataset.q);if(!q)return;const rec=swapIds(q.rec,await phMap());load(rec,true);await localUrls(cur);drawAll();go(1);view('wiz');msg(q.err);await idbDel('ob',q.qid);drawQ()})}
-async function queueSave(b){const o=clean(b,true);if(b._id)o._id=b._id;['createdAt','createdBy'].forEach(k=>{if(b[k])o[k]=b[k]});
+async function queueSave(b,tried){const o=clean(b,true);if(b._id)o._id=b._id;['createdAt','createdBy'].forEach(k=>{if(b[k])o[k]=b[k]});
  walkPh(o,p=>{delete p.url});
- const it={qid:'Q'+Date.now().toString(36)+Math.random().toString(36).slice(2,5),rec:o,who:WHO,t:Date.now()};await idbPut('ob',it);await drawQ();setTimeout(flush,50);return it}
+ const it={qid:'Q'+Date.now().toString(36)+Math.random().toString(36).slice(2,5),rec:o,who:WHO,t:Date.now(),...(tried?{tried:1}:{})};await idbPut('ob',it);later();await drawQ();setTimeout(flush,50);return it}
 window.addEventListener('online',()=>{drawQ();flush()});window.addEventListener('offline',()=>drawQ());
-document.addEventListener('visibilitychange',()=>{if(!document.hidden)flush()});
+document.addEventListener('visibilitychange',async()=>{if(!document.hidden)flush();else if(await pending().catch(()=>false))later()});
+navigator.serviceWorker?.addEventListener?.('message',e=>{if(e.data==='sent'){drawQ();if($('#v-wiz').hidden)refresh()}});
 setInterval(()=>flush(),30000);
 
 document.addEventListener('error',e=>{const im=e.target;if(im.tagName!=='IMG'||im.dataset.fb||!/drive\.google\.com\/thumbnail\?id=/.test(im.src))return;
@@ -2966,7 +2978,7 @@ function drawSlots(){const el=$('#slots');
   try{const r=await upOne(f);if(cur.shots[k]===p)cur.shots[k]=r}catch(e){if(cur.shots[k]===p){if(old)cur.shots[k]=old;else delete cur.shots[k]}msg('A photo failed to upload. Check signal and try again.')}
   drawSlots();draft()})}
 function drawKeys(){const el=$('#keyslots');
- $('#key-hint').textContent=(keyReq(cur)?'Take three close-ups of what makes this building worth buying.':'Optional on this building, because it was logged before this screen was added. Three close-ups of what makes it worth buying.')+' Get close, so a buyer can see it.';
+ $('#key-hint').textContent=(keyReq(cur)?'Take three close-ups of what makes this building worth buying.':KEYS_REQUIRED?'Optional on this building, because it was logged before this screen was added. Three close-ups of what makes it worth buying.':'Optional. Up to three close-ups of what makes this building worth buying. Nothing special? Tap Next.')+' Get close, so a buyer can see it.';
  el.innerHTML=KEYSH.map(([k,n,h])=>{const p=cur.shots[k];return`<label class="slot ${p?'done':''} ${p?.up?'up':''}" style="aspect-ratio:${p?'4/3':'auto'};min-height:110px">${p?`<img src="${esc(p.url)}" alt=""><span>${esc(n)} ✓ tap to retake</span>`:`+ ${esc(n)}<small>${esc(h)}</small>`}<input type="file" accept="image/${"*"}" capture="environment" data-k="${k}"></label>`}).join('');
  el.querySelectorAll('input').forEach(i=>i.onchange=async()=>{const f=i.files[0],k=i.dataset.k,c=cur;i.value='';if(!f)return;
   const old=c.shots[k],p={up:true,url:pre(f)};c.shots[k]=p;drawKeys();
@@ -2987,6 +2999,10 @@ $('#f-nf').onchange=e=>{if(cur._id){e.target.checked=!!cur.numNotFound;return}
  if(e.target.checked){const d=new Date(),p=n=>String(n).padStart(2,'0');cur.numNotFound=true;cur.num='NF-'+p(d.getMonth()+1)+p(d.getDate())+'-'+p(d.getHours())+p(d.getMinutes())+Math.random().toString(36).slice(2,4).toUpperCase()}
  else{cur.numNotFound=false;cur.num=''}
  $('#f-num').value=cur.num;$('#f-num').disabled=cur.numNotFound;drawSlots();draft()};
+// the 4 or 5 digit building number inside whatever was typed: 9424, Pus-9424-810-041526 and 9424-810-pus are the same building
+const serial=n=>{const s=slug(n);return/^NF-/.test(s)?'':(s.match(/(?:^|[^0-9])(\d{4,5})(?![0-9])/)||[])[1]||''};
+let NEAROK='';
+const nearDup=n=>{const k=serial(n),id=slug(n);if(!k||NEAROK===id)return null;return all.concat(QUEUE.map(q=>q.rec)).find(b=>!sameId(b,id)&&serial(b._id||b.num)===k)||null};
 let numT=0,dupHit=null;
 function dupHint(v,by,ex){const hint=$('#num-hint');dupHit=ex||null;hint.style.color='var(--bad)';
  hint.innerHTML=`#${esc(v)} is already logged${by?' by '+esc(by):''}.<div class="dupbtns"><button type="button" class="btn sm" id="nh-cmp">Compare them</button><button type="button" class="btn sm" id="nh-go">Different building · save as -D</button></div>`;
@@ -2996,6 +3012,7 @@ function numCheck(){clearTimeout(numT);const hint=$('#num-hint');hint.style.colo
  const id=slug(v);if(cur.dupOf&&cur.dupOf!==id)cur.dupOf='';
  if(cur.dupOf===id){hint.style.color='var(--y)';hint.innerHTML=`Saving as a duplicate: #${esc(v)}-D2 (or the next free D number). Havin will compare both. <a href="#" id="nh-undo" style="color:var(--y)">undo</a>`;$('#nh-undo').onclick=e=>{e.preventDefault();cur.dupOf='';numCheck()};return}
  const loc=localDup(id);if(loc){dupHint(v,loc.createdBy,loc);return}
+ const near=nearDup(v);if(near){hint.style.color='var(--bad)';hint.innerHTML=`This looks like #${esc(near.num)}, already logged${near.createdBy?' by '+esc(near.createdBy):''}.<div class="dupbtns"><button type="button" class="btn sm" id="nh-cmp">Compare them</button><button type="button" class="btn sm" id="nh-go">Different building</button></div>`;$('#nh-cmp').onclick=()=>{collect();showDup(near,near.createdBy,true)};$('#nh-go').onclick=()=>{NEAROK=id;numCheck()};return}
  hint.textContent='';numT=setTimeout(async()=>{try{const x=await run('exists',{id});if($('#f-num').value.trim()!==v)return;if(x.found)dupHint(v,x.by,x.rec);else hint.textContent='✓ New number'}catch(e){}},500)}
 $('#f-num').addEventListener('input',numCheck);
 const WALLC=['Unsure','Bright White','Ellie Gray','Smokey Beige','Taupe Tone','Cityscape','Peppercorn','Tricorn Black','Dark Brown','Craftsman Brown','Spice Chest','Butter Up','Bella Pink','Sleepy Hollow','Blue Chip','Naval','Dark Green','Positive Red','Tomato Red'];
@@ -3176,7 +3193,7 @@ if(window.__T)window.__T={go,drawAll,get cur(){return cur},get all(){return all}
 
 async function refresh(){try{const r=await run('list');all=r.items.sort((a,b)=>(b.updatedAt||0)-(a.updatedAt||0));try{await idbPut('kv',{k:'all',v:all})}catch(e){}redraw()}catch(e){if(isNet(e)){if(!all.length){try{const c=await idbGet('kv','all');if(c)all=c.v}catch(x){}}redraw();drawQ()}else msg('Could not load buildings: '+e.message)}}
 async function signIn(code,name,quiet){try{CODE=code;const r=await run('hello');ROLE=r.role;WHO=name;base=r.base;if(r.logo)$('#logo').src=r.logo;if(r.logoJpg)LOGO_JPG=r.logoJpg;
-  try{localStorage.setItem('smub-who',JSON.stringify({code,name,role:ROLE,base}))}catch(e){}
+  try{localStorage.setItem('smub-who',JSON.stringify({code,name,role:ROLE,base}))}catch(e){}idbPut('kv',{k:'auth',code}).catch(()=>{});
   document.querySelectorAll('.mgr').forEach(el=>el.hidden=ROLE!=='manager');
   $('#whoami').textContent=`Signed in as ${name}${ROLE==='manager'?' (manager)':''}`;
   $('#sheetlink').innerHTML=r.sheetUrl?` · <a href="${esc(r.sheetUrl)}" target="_blank" style="color:var(--y)">open the Google Sheet</a>`:'';
@@ -3184,7 +3201,7 @@ async function signIn(code,name,quiet){try{CODE=code;const r=await run('hello');
   if(isNet(e)&&w&&w.code===code&&w.role){ROLE=w.role;WHO=name;if(w.base)base=w.base;document.querySelectorAll('.mgr').forEach(el=>el.hidden=ROLE!=='manager');$('#whoami').textContent=`Signed in as ${name}`;view('home');refresh();drawQ();return}
   CODE='';if(!quiet)msg(e.message==='Wrong code.'?'That code is wrong. Ask Tim or Havin for it.':'Could not connect: '+e.message);view('gate')}}
 $('#g-go').onclick=async()=>{const n=$('#g-name').value.trim(),c=$('#g-code').value.trim().toUpperCase();if(!n||!c){msg(c?'Enter your name.':'Enter your name and the code.');return}const b=$('#g-go');b.disabled=true;b.textContent='Connecting…';await signIn(c,n);b.disabled=false;b.textContent='Start'};
-$('#signout').onclick=e=>{e.preventDefault();try{localStorage.removeItem('smub-who')}catch(x){}CODE='';ROLE='';view('gate')};
+$('#signout').onclick=e=>{e.preventDefault();try{localStorage.removeItem('smub-who')}catch(x){}idbDel('kv','auth').catch(()=>{});CODE='';ROLE='';view('gate')};
 setInterval(()=>{if(CODE&&$('#v-wiz').hidden)refresh()},60000);
 run('logo').then(r=>{if(r.logo)$('#logo').src=r.logo;if(r.logoJpg)LOGO_JPG=r.logoJpg}).catch(()=>{});
 
